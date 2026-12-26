@@ -6,7 +6,7 @@
 --red:light-dark(#e0261c,#ff6a5f);--good:light-dark(#0a7d48,#54d495);--pen:light-dark(#1f3fc0,#a9b8ff);--ln:var(--ink);
 --head:"EB Garamond","Shippori Mincho B1","Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif;--body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-.l-b{--ln:var(--dat)}.l-c{--ln:var(--num)}.l-e{--ln:var(--fun)}
+.l-b{--ln:var(--dat)}.l-c{--ln:var(--num)}.l-e{--ln:var(--fun)}.l-j{--ln:var(--geo)}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:16px;-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.75 var(--body);overflow-x:clip;padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
@@ -204,7 +204,7 @@ section{margin:24px 0}
 .nbs{display:flex;justify-content:space-between;margin:6px -6px 0;font:600 14px var(--head)}.nbs a{display:flex;align-items:center;min-height:36px;color:#c9cef0;text-decoration:none}.nbs .ic{width:18px;height:18px}
 .unit .pre{margin:18px 0}
 /* 問題集の背 */
-.spines{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px}.spines a{color:var(--ink);text-decoration:none;text-align:center}.spines i{display:grid;place-items:center;aspect-ratio:3/4;border-radius:2px 4px 4px 2px;font:700 24px var(--head);border-left:6px solid #00000030;box-shadow:inset 0 0 0 1px #00000022}.spines b{display:block;font:600 13.5px/1.5 var(--head);margin-top:5px}.b5 i{background:var(--night);color:#fff;box-shadow:inset 0 0 0 1px #ffffff30}
+.spines{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}.spines a{color:var(--ink);text-decoration:none;text-align:center}.spines i{display:grid;place-items:center;aspect-ratio:3/4;border-radius:2px 4px 4px 2px;font:700 24px var(--head);border-left:6px solid #00000030;box-shadow:inset 0 0 0 1px #00000022}.spines b{display:block;font:600 13.5px/1.5 var(--head);margin-top:5px}.b5 i{background:var(--night);color:#fff;box-shadow:inset 0 0 0 1px #ffffff30}
 .tiles.two{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 /* 計画 */
 .steps4{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.steps4 button{height:22px;position:relative}.steps4 button::after{content:"";position:absolute;inset:9px 0;background:#ffffff38}.steps4 .on::after{background:#fff}
@@ -221,7 +221,7 @@ section{margin:24px 0}
  .shelf.read,.shelf.wz2,.shelf.fm{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));overflow:visible;margin-inline:0;padding-inline:0}.chips.sw{flex-wrap:wrap;margin-inline:0;padding-inline:0}.shelf{margin-inline:0;padding-inline:0}
  .exl,.hard,.skills,.ngl.g2,.lvs,.bul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 40px}
  .ex,.wp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 48px;align-items:start}.ex .pn,.wp .pn{grid-column:1/-1}.ex>div:first-child{position:sticky;top:0}
- .spines{grid-template-columns:repeat(5,104px);gap:18px}.fbtn{bottom:0}.fbtn .btn{flex:0 1 220px}
+ .spines{grid-template-columns:repeat(6,104px);gap:18px}.fbtn{bottom:0}.fbtn .btn{flex:0 1 220px}
 }
 @media(orientation:landscape) and (max-height:560px){
  body:not(.playing){padding-left:68px}#nav{width:68px;overflow-y:auto;gap:0}#nav a{padding:4px 0;font-size:12px}.ic{width:21px;height:21px}
@@ -322,3 +322,10 @@ sub,sup{font-size:.72em;line-height:0;position:relative;vertical-align:baseline}
 .tend{display:flex;flex-wrap:wrap;gap:4px}.tend span{flex:1 0 40px;text-align:center;border:1px solid var(--rule);border-radius:3px;padding:7px 0;font:700 16px var(--head)}.tend .pa{background:var(--ln);color:var(--paper)}.tend .pb{background:var(--ink);color:var(--paper)}.tend .hy{border-style:dashed;border-color:var(--sub)}
 .erab{display:flex;height:34px;border-radius:3px;overflow:hidden;margin-top:12px}.erab i{min-width:0;box-shadow:inset -1px 0 #fff8}.eral{display:grid;gap:8px}.eral div{border-left:5px solid var(--ec);padding-left:10px;display:flex;flex-wrap:wrap;gap:6px}.eral b{width:100%;font:700 15px var(--head)}.eral button{min-height:44px;padding:4px 12px;border:1px solid var(--rule);border-radius:3px;font-size:14.5px}.eral [aria-pressed=true]{background:var(--ink);color:var(--paper)}
 .pln li{border-top:1px solid var(--rule);padding:11px 0}
+
+/* 満点・中学理科・グラフ */
+.b6 i{background:linear-gradient(135deg,#f6dc8c,#b9852a);color:#191d45}
+.base{border-left:3px solid var(--geo);padding:4px 0 2px 12px;margin:16px 0 0}.base>b{font-size:13.5px;color:var(--sub)}.base .pre{margin:0}
+.hard button{display:grid;width:100%;height:100%;text-align:left;grid-template-columns:minmax(0,1fr) auto;align-content:start;gap:2px 6px;padding:9px 11px;border-left:3px solid var(--ln)}.qmeta .lv{white-space:nowrap}
+.lnk b .st{vertical-align:-3px;margin-right:2px}
+.gr{margin:8px 0}.gr svg{display:block;width:100%;max-width:460px;height:auto}.gr text{font:11.5px var(--body);fill:var(--ink)}.gr .gl{stroke:var(--rule)}.gr .ax{fill:none;stroke:var(--ink);stroke-width:1.5}.gr .ln{fill:none;stroke-width:2.4;stroke-linejoin:round}.gr path.g0,.gr .g0 path{stroke:var(--num)}.gr path.g1,.gr .g1 path{stroke:var(--geo)}.gr path.g2,.gr .g2 path{stroke:var(--dat)}.gr circle.g0{fill:var(--num)}.gr figcaption{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13.5px}.gr figcaption span{display:inline-flex;align-items:center;gap:6px}.gr figcaption svg{width:30px;height:8px}.gr figcaption path{stroke-width:2.4}

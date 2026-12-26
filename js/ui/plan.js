@@ -2,7 +2,7 @@
 import { $, esc, icon, toast, ask } from './dom.js';
 import * as store from '../core/store.js';
 import * as PL from '../core/plan.js';
-import { LINES, UNIT } from '../core/bank.js';
+import { LINES, UNIT, BASIC, JR } from '../core/bank.js';
 const L4 = Object.keys(LINES), ckb = (on, id, name) => `<button class="ck" role="checkbox" aria-checked="${on}" data-plan="ck" data-id="${id}" aria-label="${esc(name)}をできたことにする"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.500 4.500L19 7.500"/></svg></button>`;
 const MD = s => { const d = new Date(s + 'T00:00:00'); return `${d.getMonth() + 1}月${d.getDate()}日`; };
 const rows = p => PL.tasks(p).map(t => { const on = !!(p.done || {})[t.id]; return `<li class="${t.line ? 'l-' + t.line : ''}${on ? ' dn' : ''}">${ckb(on, t.id, t.name)}<div><b>${esc(t.name)}</b><span>${t.line ? LINES[t.line] + '　' : ''}${esc(t.note)}</span></div><button class="btn" data-plan="go" data-id="${t.id}" data-g="${t.go}" data-u="${t.u || ''}">始める</button></li>`; }).join('');
@@ -24,6 +24,7 @@ function form(el, p) {
   const sub = store.state().settings.subs || []; F ||= { subs: new Set(p?.subs || (sub.length ? sub : [])) }; const d = new Date(); d.setDate(d.getDate() + 1);
   el.innerHTML = `<div class="phead"><div class="wrap"><h1>学習計画</h1><p>試験日から逆算して、毎日の課題を出します</p></div></div><div class="wrap pf"><label class="fld">試験の名前<input class="sq" id="pn" maxlength="30" value="${esc(F.name ?? p?.name ?? '')}" placeholder="例：共通テスト"></label><label class="fld">試験の日<input class="sq" id="pd" type="date" min="${store.today(d)}" value="${esc(F.date ?? p?.date ?? '')}"></label>
     <p class="fl0">使う科目</p><div class="chips">${L4.map(l => `<button class="chip l-${l}" data-plan="sub" data-l="${l}" aria-pressed="${F.subs.has(l)}">${LINES[l]}</button>`).join('')}</div>
+    <p class="cite">中学理科を入れると、はじめに中学の単元を復習してから、高校の単元へ進みます。</p>
     <label class="fld">理科基礎に使える時間(1日)<select id="pm">${[15, 20, 30, 45, 60, 90].map(n => `<option value="${n}" ${n === +(F.min ?? p?.min ?? 30) ? 'selected' : ''}>${n}分</option>`).join('')}</select></label>
     <div class="row"><button class="btn pri" data-plan="save">この内容で計画をつくる</button>${p ? '<button class="btn" data-plan="cancel">やめる</button>' : ''}</div></div>`;
 }
@@ -36,6 +37,6 @@ export async function click(d, go) {
   if (a === 'edit') { F = { subs: new Set(p.subs) }; return true; } if (a === 'cancel') { F = null; return true; }
   if (a === 'del') { if (!await ask('学習計画を消しますか? 解いた記録は残ります。', '消す')) return false; store.setPlan(null); F = null; return true; }
   keep(); if (a === 'sub') { F.subs.has(d.l) ? F.subs.delete(d.l) : F.subs.add(d.l); return true; }
-  if (a === 'save') { if (!F.date || F.date <= store.today()) { toast('あした以降の試験の日を選んでください'); return false; } if (!F.subs.size) { toast('科目を1つ以上選んでください'); return false; } store.setPlan({ name: F.name, date: F.date, min: F.min, subs: L4.filter(l => F.subs.has(l)), done: p?.done || {} }); if (!store.state().settings.subs?.length) store.setting('subs', L4.filter(l => F.subs.has(l))); F = null; toast('計画をつくりました'); return true; }
+  if (a === 'save') { if (!F.date || F.date <= store.today()) { toast('あした以降の試験の日を選んでください'); return false; } if (!F.subs.size) { toast('科目を1つ以上選んでください'); return false; } store.setPlan({ name: F.name, date: F.date, min: F.min, subs: L4.filter(l => F.subs.has(l)), done: p?.done || {} }); if (!store.state().settings.subs?.length && BASIC.some(l => F.subs.has(l))) store.setting('subs', BASIC.filter(l => F.subs.has(l))); if (F.subs.has(JR)) store.setting('jr', true); F = null; toast('計画をつくりました'); return true; }
   return false;
 }

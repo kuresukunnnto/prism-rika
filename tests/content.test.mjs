@@ -9,7 +9,7 @@ for (const u of UNITS) {
   for (const t of u.terms) ok(![t.n, ...t.alt].some(a => a.length > 1 && t.d.includes(a)), `${u.id}「${t.n}」の説明に答えが入っている`);
   for (const s of [...u.pts.flat(), ...u.ng, ...u.xs.flatMap(x => [x.q, x.a, ...x.w, x.g, x.s, x.n]), ...u.tabs.flatMap(t => t.rows.flat())]) bold(s, u.id);
   for (const t of u.tabs) ok(t.rows.every(r => r.length === t.cols.length + 1), `${u.id} の表「${t.name}」の列の数`);
-  if (u.fig) ok(F.FIGS[u.fig]?.line === u.line, `${u.id} の図解 ${u.fig}`);
+  if (u.fig) ok(F.FIGS[u.fig] && (u.line === 'j' || F.FIGS[u.fig].line === u.line), `${u.id} の図解 ${u.fig}`);
 }
 for (const k in F.FIGS) ok(UNITS.some(u => u.fig === k), `図解 ${k} を使う単元がない`);
 // 全部の項目について、種(乱数)を変えて問題をつくる
@@ -24,6 +24,10 @@ for (const c of ['', 'form', 'none']) {
   for (const m of B.MOCKS) for (let s = 1; s <= 30; s++) { const L = B.makeMock(m, s); ok(L.length === m.n && L.every(B.validItem), `模試 ${m.id} が${L.length}題(計算 ${c})`); ok(new Set(L.map(x => x.k + Math.floor(x.seed / 1000))).size === L.length, `模試 ${m.id} に同じ問題`); ok(L.every(x => c === '' || !x.k.includes('.n_')) && L.every(x => c !== 'none' || !x.k.includes('.f_')), `模試 ${m.id} の計算の設定 ${c}`); }
 }
 S.setting('calc', '');
+for (const u of UNITS) u.line === 'j' ? ok(B.nextOf(u.id).length && B.nextOf(u.id).every(x => x && x.line !== 'j'), `${u.id} の先の単元`) : ok(B.baseOf(u.id).length, `${u.id} の土台になる中学の単元`);
+ok(new Set(B.LABS.map(x => x.id)).size === B.LABS.length, '考察のidが重複');
+for (const h of B.HARD) { ok(UNIT[h.unit] && UNIT[h.unit].line !== 'j', `満点の問題 ${h.unit}`); [h.q, h.a, ...h.w, h.g, h.s, h.n].forEach(s => { bold(s, h.unit); ok(s.length > 1 || /\d/.test(s), `満点の問題 ${h.unit} の空欄`); }); }
+for (const { graph: g, id, table } of B.LABS) { ok(g || table, `考察 ${id} の資料`); if (g) for (const l of g.lines) ok(l.p.every(([x, y], i) => x >= g.xr[0] && x <= g.xr[1] && y >= g.yr[0] && y <= g.yr[1]), `考察 ${id} のグラフのはみ出し`); if (table) ok(table.every(r => r.length === table[0].length), `考察 ${id} の表`); }
 for (const w of B.WAZA) ok(UNIT[w.unit] && GEN[w.drill] && w.why.length >= 2, `奥の手 ${w.id}`);
 // 図解の計算
 ok(F.shells(11).join() === '2,8,1' && F.shells(20).join() === '2,8,8,2' && F.shells(24).join() === '2,8,13,1' && F.shells(26).join() === '2,8,14,2' && F.shells(29).join() === '2,8,18,1' && F.shells(36).join() === '2,8,18,8', '電子配置');
@@ -35,4 +39,4 @@ for (const [t, p, n] of [[15.8, 1600, '照葉樹林'], [9.2, 1150, '夏緑樹林
 const sw = fs.readFileSync(ROOT + 'sw.js', 'utf8'), walk = d => fs.readdirSync(ROOT + d, { withFileTypes: true }).flatMap(x => x.isDirectory() ? walk(d + x.name + '/') : x.name.endsWith('.js') ? [d + x.name] : []);
 for (const f of walk('js/')) ok(sw.includes(`"${f}"`), `sw.js に ${f} がない`);
 for (const m of sw.match(/"[a-z0-9/_-]+\.(js|css|png|svg|webmanifest)"/g)) ok(fs.existsSync(ROOT + m.slice(1, -1)), `sw.js の ${m} がない`);
-console.log(`${UNITS.length}単元、用語${UNITS.reduce((a, u) => a + u.terms.length, 0)}、例題${B.EX.length}、問題集${B.TOTAL}問、計算${B.CALC.length}型、考察${B.LABS.length}`); done('教材');
+console.log(`${UNITS.length}単元、用語${UNITS.reduce((a, u) => a + u.terms.length, 0)}、例題${B.EX.length}、問題集${B.TOTAL}問、計算${B.CALC.length}型、考察${B.LABS.length}、難問${B.HARD.length}`); done('教材');
