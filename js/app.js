@@ -28,7 +28,7 @@ function nextUnit() {
 }
 function home() {
   const s = st(), u = nextUnit(), d = s.days[store.today()] || { n: 0 }, goal = s.settings.goal, nr = store.dueSkills().filter(valid).length + wrongs().length, ses = player.hasSession(), sk = store.streak(), cards = Object.values(s.cards).filter(c => c.due <= Date.now()).length;
-  const Q = [['復習', 'review', 'data-act="review"', nr], ['用語カード', 'card', 'data-go="cards"', cards], ['弱点', 'diag', 'data-go="weak"'], ['計画', 'cal', 'data-go="plan"'], ['問題集', 'book', 'data-go="b"'], ['模試', 'clock', 'data-act="mocks"'], ['計算', 'calc', 'data-go="calc"'], standalone() ? ['考察', 'flask', 'data-go="b-5"'] : ['アプリ追加', 'phone', 'data-go="app"']];
+  const Q = [['復習', 'review', 'data-act="review"', nr], ['用語カード', 'card', 'data-go="cards"', cards], ['弱点', 'diag', 'data-go="weak"'], ['計画', 'cal', 'data-go="plan"'], ['問題集', 'book', 'data-go="b"'], ['共テ対策', 'clock', 'data-go="kyo"'], ['計算', 'calc', 'data-go="calc"'], standalone() ? ['考察', 'flask', 'data-go="b-5"'] : ['アプリ追加', 'phone', 'data-go="app"']];
   main.innerHTML = `<div class="hero home"><div class="wrap"><div class="brand"><b><span class="wm">Prism</span><small>理科基礎</small></b><p class="day"><b>${d.n}</b>/${goal}問${sk ? `<small>${sk}日連続</small>` : ''}</p><button class="ib" data-go="search" aria-label="単元・用語をさがす">${icon('search')}</button></div><div class="dayb" role="img" aria-label="きょうの目標${goal}問のうち${d.n}問"><i style="width:${Math.min(100, d.n / goal * 100)}%"></i></div>
     ${!s.settings.subs?.length ? `<div class="pickg"><p>どの科目を使いますか?(いくつでも。あとから変えられます)</p><div class="sel4">${L3.map(l => `<button data-pick="${l}" aria-pressed="${picked.has(l)}">${LINES[l]}</button>`).join('')}</div>${picked.size ? '<button class="btn lt" data-act="picked">この科目で始める</button>' : '<a class="helpl" href="#pick">2科目をまだ決めていないなら</a>'}</div>` : ''}
     <div class="next l-${u.line}"><a href="#u-${u.id}"><small>${LINES[u.line]}線　${u.era}　${ST[store.level(u)]}</small><b>${esc(u.name)}</b></a><button class="btn pri" data-start="${u.id}">解く</button></div></div></div>
@@ -119,13 +119,30 @@ function wazaPage(id) {
     <nav class="pn">${a ? `<a href="#w-${a.id}">${icon('left')}<span>${esc(a.name)}</span></a>` : '<span></span>'}${b ? `<a href="#w-${b.id}"><span>${esc(b.name)}</span>${icon('right')}</a>` : ''}</nav></div>`;
 }
 
+/* ---------- 共通テスト対策 ---------- */
+const mockTile = m => `<button class="tile ${m.lines.length === 1 ? 'l-' + m.lines[0] : ''}" data-mock="${m.id}"><b>${esc(m.name)}</b><span>${esc(m.note)}</span><em>${m.pt ? m.pt + '点・' : ''}${m.n}題・${m.min}分</em></button>`;
+const KYO = {
+  b: ['実験考察は、**変えた条件が1つだけの組**を見つけて比べる。', '会話文は、最後の発言と空欄の前後を先に読む。', '「事実として正しい」と「この実験からわかる」を分ける。迷ったら、表のどの行が根拠かを言ってみる。'],
+  c: ['第1問の知識問題を先に終わらせ、計算と第2問に時間を残す。', '第2問は、**反応式と、数字・単位に印**をつけながら読む。題材が初めてでも、使うのは教科書の知識。', '計算は、選択肢どうしの差が大きければ、およその値で選べる。', '前の小問の答えを使う問題は、出た値がその物質らしいかを見直す。'],
+  e: ['図やグラフは、**縦軸・横軸と単位**を先に読む。', '見慣れない設定でも、「何が増えると、何が変わるか」を1文で書けば、知っているしくみに直せる。', '災害の問題は、**原因の現象・起こりやすい場所・行動**の3点で考える。', '計算は、km と m、年と秒の単位をそろえてから。'],
+};
+function kyoPage() {
+  const S = basics(), M = MOCKS.filter(m => m.real && m.lines.every(l => S.includes(l))).sort((a, b) => b.lines.length - a.lines.length), rec = st().mocks.filter(m => /^共通テスト型/.test(m.name)).slice(0, 5);
+  main.innerHTML = head('共通テスト対策', '本番と同じ大問・配点・時間で練習する') + `<div class="wrap">
+    <section><h2>通しの模試</h2><div class="shelf">${M.map(mockTile).join('')}</div><p class="lead">問題は毎回入れかわり、まだ解いていない考察から出ます。本番に合わせるため、計算を出さない設定にしていても、計算問題がふくまれます。</p></section>
+    ${rec.length ? `<section><h2>最近の得点</h2><table class="mk"><tbody>${rec.map(m => `<tr><td>${new Date(m.t).toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })}</td><td>${esc(m.name.replace('共通テスト型 ', ''))}</td><td><b>${+m.score}</b>/${+m.max}</td><td>${fmtTime(+m.sec || 0)}</td></tr>`).join('')}</tbody></table></section>` : ''}
+    ${S.map(l => `<section class="l-${l}"><h2>${LINES[l]}</h2><div class="shelf">${MOCKS.filter(m => m.part && m.lines[0] === l).map(m => mockTile({ ...m, name: m.name.replace(LINES[l] + ' ', '') })).join('')}</div><ul class="pln">${KYO[l].map(t => `<li>${rich(t)}</li>`).join('')}</ul></section>`).join('')}
+    <section><h2>60分の使い方</h2><ol class="pln"><li>1. 1科目めは<b>28分で区切り</b>、残った問題には印をつけて2科目めへ進む</li><li>2. 2科目めも28分。残りの4分で、印をつけた問題とマークを見直す</li><li>3. 1問は<b>2分まで</b>。止まったら、選択肢を1つでも消してから仮に選んで進む</li></ol><p class="lead">解く順番と時間配分は自由なので、これは目安です。通しの模試を2〜3回解いて、自分に合う配分を決めましょう。</p></section>
+    <section><h2>もとにした試験の形</h2><p>「物理基礎／化学基礎／生物基礎／地学基礎」は、4つから2つを選び、60分・100点(1科目50点)です。大問の分け方・題数・大問の配点は、2026年度の本試験に合わせました。1問ごとの配点は、このアプリで割りふったものです。形や難しさは年度で変わるので、受ける年の発表も確かめてください。</p><ul class="lnk"><li><a href="https://www.janu.jp/cms/wp-content/uploads/2026/06/r9syutsudai.pdf" target="_blank" rel="noopener"><b>令和9年度の出題教科・科目</b><span>国立大学協会の資料(PDF)</span></a></li><li><a href="https://www.shinko-keirin.co.jp/keirinkan/kou/kou_wp/wp-content/uploads/2026/04/2026大学入試分析_理科.pdf" target="_blank" rel="noopener"><b>2026年度の理科の分析</b><span>啓林館(PDF)</span></a></li></ul></section></div>`;
+}
+
 /* ---------- 演習メニュー ---------- */
 const cfg = { units: new Set(), lv: new Set([1, 2]), n: 10 };
 function drill() {
-  const S = subs(), M = MOCKS.filter(m => m.id === JR || m.lines.every(l => S.includes(l)));
+  const S = subs(), M = MOCKS.filter(m => !m.part && (m.id === JR || m.lines.every(l => S.includes(l))));
   main.innerHTML = head('演習', `用語・正誤・計算・実験考察。${COUNT.toLocaleString()}項目から何度でも`) + `<div class="wrap">
     <section><h2>問題集<small>${TOTAL.toLocaleString()}問</small></h2><div class="spines">${BOOKS.map(b => `<a class="b${b.id}" href="#b-${b.id}"><i>${b.mark}</i><b>${b.name}</b></a>`).join('')}</div></section>
-    <section id="mocks"><h2>模試</h2><div class="shelf">${M.map(m => `<button class="tile" data-mock="${m.id}"><b>${esc(m.name)}</b><span>${esc(m.note)}</span><em>${m.n}題・${m.min}分</em></button>`).join('')}</div></section>
+    <section id="mocks"><h2>模試</h2><div class="shelf">${M.map(mockTile).join('')}</div><p class="more"><a href="#kyo">共通テストの形と、大問別の練習</a></p></section>
     <section><h2>60秒 用語ダッシュ</h2><div class="shelf sm">${S.map(l => `<a class="tile" href="#sprint-${l}"><b>${SPRINT[l][0]}</b><span>自己ベスト ${st().settings['sprint-' + l] || 0}問</span></a>`).join('')}</div></section>
     <section><h2>弱点と計画</h2><div class="tiles">${tile('weak', '弱点分析', 'まちがえ方の傾向から、次の問題を選ぶ')}${tile('calc', '計算の練習', '式を選ぶだけの練習から始められる')}${tile('plan', '学習計画', '試験日から逆算して、毎日の課題を出す')}</div></section>
     <section><h2>自分で組み合わせる</h2><form id="cf"><fieldset><legend>単元</legend>${S.map(l => `<div class="ug sw"><button type="button" class="chip g" data-all="${l}">${LINES[l]} すべて</button>${byLine[l].map(u => `<button type="button" class="chip l-${l}" data-cu="${u.id}" aria-pressed="${cfg.units.has(u.id)}">${esc(u.name)}</button>`).join('')}</div>`).join('')}</fieldset>
@@ -146,7 +163,7 @@ const calcSet = () => `<div class="chips">${CM.map(([v, n]) => `<button class="c
 function calcPage() {
   const S = subs(), keys = t => CALC.filter(c => S.includes(UNIT[c.unit].line)).map(c => `${c.unit}.${t}_${c.id}`).filter(k => GEN[k]);
   main.innerHTML = head('計算の練習', `${CALC.length}の型。数字は毎回変わります`) + `<div class="wrap"><section><h2>計算が苦手なら</h2><p>まず「式だけ選ぶ」で、計算をせずに立て方だけを練習しましょう。答えの選択肢がある試験では、式が立てられれば、あとはおよその値でも選べることが多いです。</p><div class="row"><button class="btn pri" data-cgo="f">式だけの問題を10問</button><button class="btn" data-cgo="n">答えまで出す問題を10問</button><a class="btn" href="#z-mol">molの路線図</a></div></section>
-    <section><h2>おまかせ演習・10問テスト・模試での計算問題</h2>${calcSet()}</section>${S.map(l => `<section><h2>${LINES[l]}</h2>${calcRows(CALC.filter(c => UNIT[c.unit].line === l))}</section>`).join('')}</div>`;
+    <section><h2>おまかせ演習・10問テスト・満点ねらい模試での計算問題</h2>${calcSet()}<p class="lead">共通テスト型の模試には、本番に合わせて、いつも計算をふくめます。</p></section>${S.map(l => `<section><h2>${LINES[l]}</h2>${calcRows(CALC.filter(c => UNIT[c.unit].line === l))}</section>`).join('')}</div>`;
   $$('[data-cgo]').forEach(b => { b.onclick = () => player.start({ title: b.dataset.cgo === 'f' ? '式を立てる' : '計算', back: 'calc', items: makeSet(keys(b.dataset.cgo), 10) }); });
 }
 /* ---------- 中学理科・満点ねらい ---------- */
@@ -168,7 +185,7 @@ const PK = { b: ['少ない', '多い', 'しくみの流れを、筋道で説明
 function pickPage() {
   main.innerHTML = head('2科目の決め方', '3科目とも、10問ずつためしてから決められます') + `<div class="wrap"><div class="pks">${L3.map(l => `<section class="l-${l}"><h2>${LINES[l]}</h2><dl><dt>計算</dt><dd>${PK[l][0]}</dd><dt>覚える量</dt><dd>${PK[l][1]}</dd></dl><p>${PK[l][2]}</p><button class="btn pri" data-try="${l}">10問ためす</button></section>`).join('')}</div><section><h2>決める前に確かめること</h2><ul class="pln"><li>**学校で習う科目**を優先する。授業と定期テストが、そのまま受験勉強になる</li><li>**志望校の指定**を募集要項で確かめる。使える科目や配点は、大学・学部・年度で変わる</li><li>好きな科目は続けやすい。計算が不安なだけなら、化学基礎は**molを習ってから**決めても遅くない</li><li>2科目とも計算の少ない組にするなら、生物基礎と地学基礎</li></ul></section><p class="cite">計算と覚える量のちがいは、このアプリをつくったときの見立てです。感じ方には個人差があります。</p></div>`.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
 }
-const startMock = id => { const m = MOCKS.find(x => x.id === id); player.start({ mode: 'mock', title: m.name, back: 'drill', limit: m.min * 60, items: makeMock(m, 1 + Math.floor(Math.random() * 2e9)) }); };
+const startMock = id => { const m = MOCKS.find(x => x.id === id); player.start({ mode: 'mock', title: m.name, back: m.real || m.part ? 'kyo' : 'drill', limit: m.min * 60, items: makeMock(m, 1 + Math.floor(Math.random() * 2e9)) }); };
 const askMock = async id => { const m = MOCKS.find(x => x.id === id); if (m && await ask(`${m.name}：${m.n}題・${m.min}分。始めますか?`, '始める')) startMock(id); };
 const startSprint = id => { const c = SPRINT[id]; if (!c) return go('drill'); const k = choose(c[1]); player.start({ mode: 'sprint', sid: id, title: c[0], back: 'drill', limit: 60, more: { keys: c[1] }, items: [{ k, seed: newSeed(k) }] }); };
 function review() { const wr = wrongs().slice(0, 12).map(split), due = store.dueSkills().filter(k => GEN[k] && !wr.some(w => w.k === k)).slice(0, 20 - wr.length).map(k => ({ k, seed: newSeed(k) })), items = [...due, ...wr]; if (!items.length) return toast('いまは復習する問題がありません'); player.start({ title: '復習', back: 'home', items }); }
@@ -250,7 +267,7 @@ function appPage() { main.innerHTML = head('ホーム画面に追加', 'アプ�
 
 /* ---------- ルーター ---------- */
 let prev = '', hist = [];
-const TAB = [[/^(x|x-.*)$/, 'x'], [/^(w|w-.*)$/, 'w'], [/^(z|z-.*|gl|cmp)$/, 'z'], [/^stats/, 'stats'], [/^(drill|sprint.*|b|b-.*|calc|top|l-.*|weak|cards.*|mock.*)$/, 'drill'], [/^play/, '']];
+const TAB = [[/^(x|x-.*)$/, 'x'], [/^(w|w-.*)$/, 'w'], [/^(z|z-.*|gl|cmp)$/, 'z'], [/^stats/, 'stats'], [/^(drill|sprint.*|b|b-.*|calc|top|kyo|l-.*|weak|cards.*|mock.*)$/, 'drill'], [/^play/, '']];
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home'; if (prev === 'play' && h !== 'play') player.leave(); if (h !== prev) { hist.push(prev); hist = hist.slice(-30); } prev = h;
   main.onclick = main.oninput = main.onchange = main.onkeydown = null; document.body.classList.toggle('playing', h === 'play'); document.body.classList.toggle('redon', !!st().settings.red);
@@ -260,7 +277,7 @@ function route() {
   else if (r && a === 'b') { const [n, ...id] = r.split('-'); book(+n, id.join('-')); }
   else if (r && a === 'l') { const x = LABS.find(y => y.id === r); if (!x) return go('b-5'); swap('u-' + x.unit); setTab('u', 'go'); player.start({ title: '考察　' + x.t, back: 'u-' + x.unit, items: x.qs.map((_, j) => ({ k: `${x.unit}.l_${x.id}_${j + 1}`, seed: 500 })) }); }
   else if (r && a === 'sprint') { swap('drill'); startSprint(r); } else if (r && a === 'mock') { swap('drill'); drill(); askMock(r); }
-  else ({ home, drill, stats, search, cards: () => cards(), x: examples, w: waza, z: figRoom, gl: glossary, cmp: compare, b: books, calc: calcPage, pick: pickPage, jr: jrPage, top: topPage, weak, plan: () => plan.page(main), app: appPage }[h] || home)();
+  else ({ home, drill, stats, search, cards: () => cards(), x: examples, w: waza, z: figRoom, gl: glossary, cmp: compare, b: books, calc: calcPage, pick: pickPage, jr: jrPage, top: topPage, kyo: kyoPage, weak, plan: () => plan.page(main), app: appPage }[h] || home)();
   if (h !== 'play') scrollTo(0, 0);
 }
 addEventListener('hashchange', route);

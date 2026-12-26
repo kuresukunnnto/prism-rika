@@ -1,10 +1,10 @@
 // 教材をまとめて読みこむ
 import { parse } from './parse.js';
 import bio from './bio.js'; import chem from './chem.js'; import geo1 from './geo1.js'; import geo2 from './geo2.js'; import jr1 from './jr1.js'; import jr2 from './jr2.js';
-import { LABS as LABS1 } from './lab.js'; import { LABS2 } from './lab2.js';
+import { LABS as LABS1 } from './lab.js'; import { LABS2 } from './lab2.js'; import { LABS3 } from './kt.js';
 export { CALC } from './calc.js';
 export { HARD } from './hard.js';
-export const LABS = [...LABS1, ...LABS2];
+export const LABS = [...LABS1, ...LABS2, ...LABS3];
 export const UNITS = parse(bio, chem, geo1, geo2, jr1, jr2);
 /** 科目をこえたつながり [単元, 単元, 何がつながるか] */
 export const LINKS = [

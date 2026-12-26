@@ -24,7 +24,9 @@ export function tasks(p, now = new Date()) {
   } else {
     const weak = main.flatMap(l => byLine[l]).sort((a, b) => mastery(a).m - mastery(b).m).slice(0, 6), u = weak[day % weak.length];
     T('x', u.line, u.name, ph === 1 ? '弱い単元の発展問題を15問' : '最後の確認を15問', 'hard:' + u.id);
-    if (ph === 2 || day % 3 === 0 || main[0] === JR) { const l = main[day % main.length]; T('mock', l, `${LINES[l]}の${l === JR ? '実力テスト' : '模試'}`, '時間をはかって解き、まちがいを直す', 'mock:' + (l !== JR && ph === 2 && day % 2 ? 'h' + l : l)); }
+    if (ph === 2 || day % 3 === 0 || main[0] === JR) { const l = main[day % main.length], pair = ['b', 'c', 'e'].filter(x => main.includes(x));
+      if (ph === 2 && pair.length === 2 && day % 3 === 0) T('mock', '', '共通テスト型の模試(2科目)', '本番と同じ60分・100点で通す', 'mock:' + pair.join(''));
+      else T('mock', l, `${LINES[l]}の${l === JR ? '実力テスト' : ph === 2 && day % 3 === 1 ? '満点ねらいの模試' : '共通テスト型の模試'}`, '時間をはかって解き、まちがいを直す', 'mock:' + (l !== JR && ph === 2 && day % 3 === 1 ? 'h' + l : l)); }
     else { const l = main[day % main.length]; T('lab', l, `${LINES[l]}の考察`, '実験や表、グラフを読む問題を3テーマ', 'lab:' + l); }
     if (ph === 1 && day % 3 === 1 && main[0] !== JR) { const l = main[(day + 1) % main.length]; T('top', l, `${LINES[l]}の満点の問題`, '組み合わせて考える難問を5問', 'top:' + l); }
   }

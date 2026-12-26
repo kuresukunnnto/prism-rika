@@ -15,19 +15,27 @@ for (const k in F.FIGS) ok(UNITS.some(u => u.fig === k), `図解 ${k} を使う�
 // 全部の項目について、種(乱数)を変えて問題をつくる
 for (const [k, { g }] of Object.entries(GEN)) for (let i = 0; i < g.count; i++) for (const s of g.calc ? Array.from({ length: 60 }, (_, j) => 1 + j * 16) : [1, 333, 500, 998]) {
   const seed = i * 1000 + s, p = B.problem({ k, seed }), f = p.fields[0]; ok(p.q && p.hint && p.sol.every(Boolean) && !/undefined|NaN|Infinity/.test(JSON.stringify(p)), `${k}#${seed} の文`);
-  if (f.type === 'choice') { ok(f.choices.length === 4 && new Set(f.choices).size === 4 && f.choices.every(Boolean), `${k}#${seed} の選択肢 ${f.choices}`); ok(B.grade(f.ans, f) === 'ok' && B.grade(String((+f.ans + 1) % 4), f) === 'ng', `${k}#${seed} の採点`); }
+  if (f.type === 'choice') { ok((g.lab ? f.choices.length >= 4 && f.choices.length <= 6 : f.choices.length === 4) && new Set(f.choices).size === f.choices.length && f.choices.every(Boolean), `${k}#${seed} の選択肢 ${f.choices}`); ok(B.grade(f.ans, f) === 'ok' && B.grade(String((+f.ans + 1) % f.choices.length), f) === 'ng', `${k}#${seed} の採点`); }
   else ok([f.ans, ...f.alt].every(a => B.grade(a, f) === 'ok') && B.grade('ちがう答え', f) === 'ng', `${k}#${seed} の採点`);
   if (s === 333) ok(JSON.stringify(B.problem({ k, seed }).fields) === JSON.stringify(p.fields), `${k}#${seed} が毎回変わる`);
 }
 for (const c of ['', 'form', 'none']) {
   S.setting('calc', c);
-  for (const m of B.MOCKS) for (let s = 1; s <= 30; s++) { const L = B.makeMock(m, s); ok(L.length === m.n && L.every(B.validItem), `模試 ${m.id} が${L.length}題(計算 ${c})`); ok(new Set(L.map(x => x.k + Math.floor(x.seed / 1000))).size === L.length, `模試 ${m.id} に同じ問題`); ok(L.every(x => c === '' || !x.k.includes('.n_')) && L.every(x => c !== 'none' || !x.k.includes('.f_')), `模試 ${m.id} の計算の設定 ${c}`); }
+  for (const m of B.MOCKS) for (let s = 1; s <= 30; s++) { const L = B.makeMock(m, s); ok(L.length === m.n && L.every(B.validItem), `模試 ${m.id} が${L.length}題(計算 ${c})`); ok(new Set(L.map(x => x.k + Math.floor(x.seed / 1000))).size === L.length, `模試 ${m.id} に同じ問題`); ok(m.real || m.part || L.every(x => c === '' || !x.k.includes('.n_')) && (m.real || m.part || L.every(x => c !== 'none' || !x.k.includes('.f_'))), `模試 ${m.id} の計算の設定 ${c}`); }
 }
 S.setting('calc', '');
+// 共通テスト型: 大問ごとの題数と配点(2026年度の形)。1科目50点、2科目100点
+const FORM = { b: [[5, 16], [6, 18], [5, 16]], c: [[10, 30], [6, 20]], e: [[6, 20], [3, 10], [3, 10], [3, 10]] };
+for (const m of B.MOCKS.filter(m => m.real || m.part)) for (let s = 1; s <= 60; s++) {
+  const L = B.makeMock(m, s), secs = [...new Set(L.map(x => x.s))], pt = B.total(L); ok(pt === (m.part ? m.pt : m.lines.length * 50), `${m.id} の満点が${pt}`);
+  for (const k of secs) { const X = L.filter(x => x.s === k), [n, p] = FORM[k[0]][+k[1]]; ok(X.length === n && B.total(X) === p, `${m.id} の大問${k} が${X.length}題${B.total(X)}点`); ok(X.every(x => B.GEN[x.k].u.line === k[0]), `${m.id} の大問${k} に別の科目`); const labs = new Set(X.map(x => B.GEN[x.k].g.lab?.id).filter(Boolean)); ok(labs.size === (k === 'c0' ? 0 : 1), `${m.id} の大問${k} の題材が${labs.size}`); }
+  if (m.real) ok(secs.join() === m.lines.flatMap(l => FORM[l].map((_, i) => l + i)).join(), `${m.id} の大問の並び`);
+}
+for (const l of ['b', 'c', 'e']) ok(B.makeMock(B.MOCKS.find(m => m.id === l), 1).some(x => /\.n_/.test(x.k)) === (l !== 'b'), `${l} の計算`);
 for (const u of UNITS) u.line === 'j' ? ok(B.nextOf(u.id).length && B.nextOf(u.id).every(x => x && x.line !== 'j'), `${u.id} の先の単元`) : ok(B.baseOf(u.id).length, `${u.id} の土台になる中学の単元`);
 ok(new Set(B.LABS.map(x => x.id)).size === B.LABS.length, '考察のidが重複');
 for (const h of B.HARD) { ok(UNIT[h.unit] && UNIT[h.unit].line !== 'j', `満点の問題 ${h.unit}`); [h.q, h.a, ...h.w, h.g, h.s, h.n].forEach(s => { bold(s, h.unit); ok(s.length > 1 || /\d/.test(s), `満点の問題 ${h.unit} の空欄`); }); }
-for (const { graph: g, id, table } of B.LABS) { ok(g || table, `考察 ${id} の資料`); if (g) for (const l of g.lines) ok(l.p.every(([x, y], i) => x >= g.xr[0] && x <= g.xr[1] && y >= g.yr[0] && y <= g.yr[1]), `考察 ${id} のグラフのはみ出し`); if (table) ok(table.every(r => r.length === table[0].length), `考察 ${id} の表`); }
+for (const { graph: g, id, table, big } of B.LABS) { ok(g || table || big, `考察 ${id} の資料`); if (g) for (const l of g.lines) ok(l.p.every(([x, y], i) => x >= g.xr[0] && x <= g.xr[1] && y >= g.yr[0] && y <= g.yr[1]), `考察 ${id} のグラフのはみ出し`); if (table) ok(table.every(r => r.length === table[0].length), `考察 ${id} の表`); }
 for (const w of B.WAZA) ok(UNIT[w.unit] && GEN[w.drill] && w.why.length >= 2, `奥の手 ${w.id}`);
 // 図解の計算
 ok(F.shells(11).join() === '2,8,1' && F.shells(20).join() === '2,8,8,2' && F.shells(24).join() === '2,8,13,1' && F.shells(26).join() === '2,8,14,2' && F.shells(29).join() === '2,8,18,1' && F.shells(36).join() === '2,8,18,8', '電子配置');
