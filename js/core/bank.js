@@ -1,7 +1,7 @@
 // 問題の台帳: 教材から問題を組み立て、単元・例題・計算・考察・模試を同じ形で取り出す(画面には依存しない)
 import { UNITS, CALC, LABS, LINKS, HARD, STEPS } from '../data/index.js';
 import { WAZA, WAZA_BY_ID } from '../data/waza.js';
-import { state, allow } from './store.js';
+import { state, allow, bkMark } from './store.js';
 export { UNITS, WAZA, WAZA_BY_ID, LABS, CALC, HARD };
 export const LINES = { b: '生物基礎', c: '化学基礎', e: '地学基礎', j: '中学理科' };
 /** 受験で選ぶ科目。中学理科は、選ぶ科目ではなく復習コース */
@@ -106,28 +106,48 @@ export function makeSet(keys, n, lvs) {
 // ---- 模試のかたち ----
 const item = (k, j, r) => ({ k, seed: j * 1000 + 1 + r.int(998) }), order = L => L.sort((a, b) => UNITS.indexOf(GEN[a.k].u) - UNITS.indexOf(GEN[b.k].u));
 /** 条件に合う種類から、単元がばらけるようにn問 */
-function pick(r, line, n, ok, seen = new Set()) {
-  const us = r.shuffle(byLine[line]).filter(u => u.gens.some(ok)), out = [];
+function pick(r, line, n, ok, seen = new Set(), okU = () => true) {
+  const us = r.shuffle(byLine[line]).filter(u => okU(u) && u.gens.some(ok)), out = [];
   for (let i = 0; us.length && out.length < n && i < n * 20; i++) { const u = us[i % us.length], ks = u.gens.filter(ok), g = ks[r.int(ks.length)], j = r.int(g.count), id = u.id + g.id + '#' + j; if (seen.has(id)) continue; seen.add(id); out.push(item(u.id + '.' + g.id, j, r)); } return out;
 }
-export const MOCKN = 16;
-/** 1科目分16題: 用語・例題・順番・計算・実験考察(2テーマ) */
-function subject(r, l) {
-  const seen = new Set(), all = l === 'c' ? 4 : 2, calc = pick(r, l, all, g => allow(g) && g.calc === (state().settings.calc === 'form' ? 'f' : 'n'), seen), labs = r.shuffle(LABS.filter(x => UNIT[x.unit].line === l)).slice(0, 2).flatMap(x => x.qs.map((_, j) => item(`${x.unit}.l_${x.id}_${j + 1}`, 0, r)));
-  const head = [...pick(r, l, 2, g => g.id === 'd', seen), ...pick(r, l, 1, g => g.id === 'o', seen)];
-  return [...order([...head, ...pick(r, l, MOCKN - head.length - calc.length - labs.length, g => g.ex, seen)]), ...calc, ...labs];
+/** 考察のテーマを1つ。まだ解いていないもの、まちがえたものを先に出す */
+const theme = (r, L) => { const m = x => x.qs.reduce((a, _, j) => a + (bkMark(`${x.unit}.l_${x.id}_${j + 1}`, 0) === 2 ? 1 : 0), 0) / x.qs.length; return r.shuffle(L).sort((a, b) => m(a) - m(b))[0]; };
+const labItems = (r, x) => x.qs.map((_, j) => item(`${x.unit}.l_${x.id}_${j + 1}`, 0, r));
+/**
+ * 共通テスト「理科基礎」の大問の形(2026年度の本試験に合わせた)。1科目50点・30分
+ *   era その大問で出す範囲 / pts 1問ごとの配点(合計が大問の配点) / 1題材の考察1つ + 計算 calc 題 + 難問 hard 題 + 残りは正誤や例題
+ */
+export const SHAPE = {
+  b: [{ name: '生物の特徴と遺伝子', era: ['生物の特徴', '遺伝子'], pts: [3, 3, 3, 3, 4] }, { name: 'ヒトの体の調節', era: ['体の調節'], pts: [3, 3, 3, 3, 3, 3], hard: 1 }, { name: '生物の多様性と生態系', era: ['生態系'], pts: [3, 3, 3, 3, 4] }],
+  c: [{ name: '全範囲の小問集合', lab: 0, calc: 3, hard: 1, pts: Array(10).fill(3) }, { name: '1つの題材の総合問題', lab: 'big', pts: [3, 3, 3, 3, 4, 4] }],
+  e: [{ name: '地球とその活動・地球の歴史', era: ['地球のすがた', '活動する地球', '移り変わる地球'], calc: 1, pts: [3, 3, 3, 3, 4, 4] }, { name: '大気と海洋', era: ['大気と海洋'], pts: [3, 3, 4] }, { name: '宇宙', era: ['宇宙'], pts: [3, 3, 4] }, { name: '自然との共生(災害と環境)', lab: 'env', pts: [3, 3, 4] }],
+};
+export const total = L => L.reduce((a, x) => a + (x.p || 0), 0);
+const NUM = '第1問 第2問 第3問 第4問'.split(' ');
+export const secName = s => { const [l, i] = [s[0], +s[1]]; return `${NUM[i]} ${SHAPE[l][i].name}`; };
+/** 大問1つ。各問に、大問の記号 s(科目+番号)と配点 p をつける。本番と同じにするので、計算の設定にはかかわらず計算も出す */
+function section(r, l, i, seen = new Set()) {
+  const { era, pts, lab, calc = 0, hard = 0 } = SHAPE[l][i], n = pts.length, inEra = u => !era || era.includes(u.era);
+  const L = lab === 0 ? [] : LABS.filter(x => UNIT[x.unit].line === l && (lab ? x[lab] : !x.big && !x.env && x.qs.length <= n && inEra(UNIT[x.unit]))), x = L.length ? theme(r, L) : null, B = x ? labItems(r, x) : [];
+  const get = (k, ok) => pick(r, l, k, ok, seen, u => inEra(u) && u.id !== x?.unit), C = get(calc, g => g.calc === 'n'), H = get(hard, g => !!g.hard), rest = n - B.length - C.length - H.length;
+  const o = rest > 2 ? get(1, g => g.id === 'c') : [], A = [...order([...o, ...get(rest - o.length, g => !!g.ex), ...C]), ...H];
+  return [...A, ...B].map((y, j) => ({ ...y, s: l + i, p: pts[j] }));
 }
-const one = l => ({ id: l, name: LINES[l], lines: [l], note: '用語・正誤・計算・実験考察をまとめて', n: MOCKN, min: 30, make: r => subject(r, l) });
-const two = (a, b) => ({ id: a + b, name: `${LINES[a]}+${LINES[b]}`, lines: [a, b], note: '本番と同じ、2科目を60分で', n: MOCKN * 2, min: 60, make: r => [...subject(r, a), ...subject(r, b)] });
+const subject = (r, l) => { const seen = new Set(); return SHAPE[l].flatMap((_, i) => section(r, l, i, seen)); };
+const N = l => SHAPE[l].reduce((a, x) => a + x.pts.length, 0);
+const one = l => ({ id: l, name: '共通テスト型 ' + LINES[l], lines: [l], real: true, note: `本番と同じ大問${SHAPE[l].length}つ・50点満点`, n: N(l), min: 30, make: r => subject(r, l) });
+const two = (a, b) => ({ id: a + b, name: `共通テスト型 ${LINES[a]}+${LINES[b]}`, lines: [a, b], real: true, note: '本番と同じ、2科目を続けて100点満点', n: N(a) + N(b), min: 60, make: r => [...subject(r, a), ...subject(r, b)] });
+/** 大問別の練習。時間は、配点から割り出した目安 */
+const part = (l, i) => { const x = SHAPE[l][i], p = x.pts.reduce((a, b) => a + b); return { id: `${l}-${i + 1}`, name: `${LINES[l]} ${NUM[i]}`, lines: [l], part: true, note: x.name, n: x.pts.length, pt: p, min: Math.round(p * .6), make: r => section(r, l, i) }; };
 /** 満点ねらい: 難問と、難しい小問までふくむ考察と、計算だけ */
 function top(r, l) {
-  const seen = new Set(), labs = r.shuffle(LABS.filter(x => UNIT[x.unit].line === l && x.qs.length > 2)).slice(0, 2).flatMap(x => x.qs.map((_, j) => item(`${x.unit}.l_${x.id}_${j + 1}`, 0, r))), calc = l === 'c' ? pick(r, l, 2, g => allow(g) && g.calc === (state().settings.calc === 'form' ? 'f' : 'n'), seen) : [];
+  const seen = new Set(), labs = r.shuffle(LABS.filter(x => UNIT[x.unit].line === l && x.qs.length > 2 && !x.big)).slice(0, 2).flatMap(x => x.qs.map((_, j) => item(`${x.unit}.l_${x.id}_${j + 1}`, 0, r))), calc = l === 'c' ? pick(r, l, 2, g => allow(g) && g.calc === (state().settings.calc === 'form' ? 'f' : 'n'), seen) : [];
   return [...order(pick(r, l, 12 - labs.length - calc.length, g => !!g.hard, seen)), ...calc, ...labs];
 }
 const best = l => ({ id: 'h' + l, name: LINES[l] + ' 満点ねらい', lines: [l], note: '組み合わせて考える難問と、グラフや表の考察だけ', n: 12, min: 25, make: r => top(r, l) });
 /** 中学理科の実力テスト。1単元1題 */
 const jr = { id: 'j', name: '中学理科 実力テスト', lines: ['j'], note: '全単元から1題ずつ。弱い単元がわかる', n: byLine.j.length, min: 25, make: r => byLine.j.map(u => { const g = u.gens.filter(g => g.ex)[r.int(3)]; return item(u.id + '.' + g.id, 0, r); }) };
-export const MOCKS = [one('b'), one('c'), one('e'), two('b', 'c'), two('b', 'e'), two('c', 'e'), best('b'), best('c'), best('e'), jr];
+export const MOCKS = [one('b'), one('c'), one('e'), two('b', 'c'), two('b', 'e'), two('c', 'e'), best('b'), best('c'), best('e'), jr, ...BASIC.flatMap(l => SHAPE[l].map((_, i) => part(l, i)))];
 export const makeMock = (m, seed) => m.make(rng(seed));
 /** 60秒ダッシュ。すぐ答えられる四択だけを使う */
 export const SPRINT = Object.fromEntries(Object.entries(LINES).map(([l, n]) => [l, [n + 'の用語', byLine[l].map(u => u.id + '.t')]]));

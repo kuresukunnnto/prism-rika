@@ -1,6 +1,6 @@
 // 演習画面(練習・復習・模試・60秒ダッシュに共通)
 import { $, $$, esc, rich, ansHTML, icon, toast, fmtTime, ask } from './dom.js';
-import { problem, choose, newSeed, LV, validItem, GEN, EXNO, wazaOf, grade, itemOf } from '../core/bank.js';
+import { problem, choose, newSeed, LV, validItem, GEN, EXNO, wazaOf, grade, itemOf, secName, LINES, total } from '../core/bank.js';
 import { record, miss, planDone, saveSession, loadSession, toggleFav, isFav, addMock, state, setting } from '../core/store.js';
 import { CAUSE, guess } from '../core/weak.js';
 
@@ -21,7 +21,9 @@ export function leave() { clearInterval(tick); if (S) persist(); root = null; }
 function onTick() {
   if (!S || S.done || document.hidden) return; S.used++; if (phase === 'answer' || isMock()) R().sec++;
   const t = $('#clock', root); if (t) { const left = S.limit ? Math.max(0, S.limit - S.used) : R().sec; t.textContent = fmtTime(left); t.classList.toggle('low', !!S.limit && left <= Math.min(60, S.limit / 6)); }
-  if (S.limit && S.used >= S.limit) { toast('時間になりました'); finish(); } else if (S.used % 10 === 0) persist();
+  if (S.limit && S.used >= S.limit) { toast('時間になりました'); finish(); return; }
+  if (isMock() && S.used === 1800 && new Set(S.items.map(x => x.s?.[0])).size === 2) toast('30分たちました。2科目めに移る目安です');
+  if (S.used % 10 === 0) persist();
 }
 
 export const tableHTML = (T, cls = '') => `<div class="cmpw ${cls}"><table class="cmp"><thead><tr>${T[0].map(c => `<th scope="col">${rich(c)}</th>`).join('')}</tr></thead><tbody>${T.slice(1).map(r => `<tr>${r.map((c, i) => i ? `<td>${rich(c)}</td>` : `<th scope="row">${rich(c)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
@@ -39,12 +41,12 @@ function show() {
   const n = S.items.length, fk = cur().k + '#' + cur().seed;
   root.innerHTML = `<div class="play l-${P.u.line}${isMock() ? ' mock' : ''}">
     <header class="ptop"><button class="ib" data-a="quit" aria-label="演習をやめる">${icon('close')}</button>
-      <div class="ptitle"><b>${esc(S.title)}</b><span>${S.more ? `${S.i + 1}問目` : `${S.i + 1} / ${n}`}</span></div>
+      <div class="ptitle"><b>${esc(S.title)}</b><span>${S.more ? `${S.i + 1}問目` : `${S.i + 1} / ${n}`}${isMock() && cur().p ? `　${cur().p}点` : ''}</span></div>
       <span id="clock" class="clock" aria-label="${S.limit ? '残り時間' : '経過時間'}">${fmtTime(S.limit ? Math.max(0, S.limit - S.used) : r.sec)}</span>
       ${isSprint() ? '' : `<button class="ib" data-a="fav" aria-label="お気に入り" aria-pressed="${isFav(fk)}">${icon('star')}</button>`}</header>
     ${S.more ? '' : `<div class="pbar"><i style="width:${(S.i / n) * 100}%"></i></div>`}
-    ${isMock() ? `<div class="pal">${S.items.map((x, i) => `<button data-jump="${i}" aria-label="${i + 1}問目" aria-current="${i === S.i}" class="${filled(S.res[i]) ? 'on' : ''}">${i + 1}</button>`).join('')}</div>` : ''}
-    <div class="pmain"><section class="qa" id="qa"><p class="qmeta"><span class="dot"></span>${esc(P.u.name)}${isMock() ? '' : '　' + esc(P.name)}<span class="lv">${LV[P.lv]}</span></p>
+    ${isMock() ? `<div class="pal">${S.items.map((x, i) => `${x.s && x.s !== S.items[i - 1]?.s ? `<b class="ps l-${x.s[0]}">${LINES[x.s[0]].slice(0, 2)}${+x.s[1] + 1}</b>` : ''}<button data-jump="${i}" aria-label="${i + 1}問目" aria-current="${i === S.i}" class="${filled(S.res[i]) ? 'on' : ''}">${i + 1}</button>`).join('')}</div>` : ''}
+    <div class="pmain"><section class="qa" id="qa">${isMock() && cur().s ? `<p class="qsec">${LINES[cur().s[0]]}　${secName(cur().s)}</p>` : ''}<p class="qmeta"><span class="dot"></span>${esc(P.u.name)}${isMock() ? '' : '　' + esc(P.name)}<span class="lv">${LV[P.lv]}</span></p>
       ${qHTML(P)}
       <div id="hints"></div><div id="after"></div></section>
       <section class="dock" id="dock"><div class="fields n1">${P.fields.map(fieldHTML).join('')}</div><p class="msg" id="msg" role="status"></p><div class="acts" id="acts"></div></section></div></div>`;
@@ -126,7 +128,7 @@ function bind() {
   root.onkeydown = e => {
     if (e.isComposing || e.keyCode === 229 || e.target.tagName === 'TEXTAREA') return;
     if (e.key === 'Enter' && !['BUTTON', 'A'].includes(e.target.tagName)) { e.preventDefault(); if (phase === 'done' && !isSprint()) next(); else if (isMock()) { keep(); next(); } else if (e.target.tagName === 'INPUT') check(); return; }
-    if (/^[1-4]$/.test(e.key) && e.target.tagName !== 'INPUT' && phase === 'answer') $(`[data-c="${+e.key - 1}"]`, root)?.click();
+    if (/^[1-6]$/.test(e.key) && e.target.tagName !== 'INPUT' && phase === 'answer') $(`[data-c="${+e.key - 1}"]`, root)?.click();
   };
 }
 
@@ -139,16 +141,23 @@ function finish() {
   S.done = 1; if (isSprint()) { const ok = S.res.filter(r => r && r.right).length, k = 'sprint-' + S.sid; S.best = state().settings[k] || 0; if (ok > S.best) setting(k, ok); }
   if (isMock()) S.mid = logMock(); persist(); results(); scrollTo(0, 0);
 }
-const score100 = () => Math.round(S.res.reduce((a, r) => a + (r?.score || 0), 0) / S.items.length * 100);
-function logMock() { addMock({ name: S.title, score: score100(), max: 100, sec: S.used }); return state().mocks[0].t; }
+/** 配点のある模試はその合計で、ないものは100点満点に直して採点する */
+const got = (L = S.items) => L.reduce((a, x) => a + (S.res[S.items.indexOf(x)]?.score || 0) * (x.p || 1), 0), full100 = () => total(S.items) || 100, score = () => total(S.items) ? got() : Math.round(got() / S.items.length * 100);
+/** 大問ごとの得点と、使った時間(目安は1点あたり36秒 = 50点で30分) */
+function sections() {
+  const by = {}; S.items.forEach((x, i) => { if (x.s) (by[x.s] ||= []).push(x); }); const K = Object.keys(by); if (!K.length) return '';
+  const lines = [...new Set(K.map(k => k[0]))], sec = L => L.reduce((a, x) => a + (S.res[S.items.indexOf(x)]?.sec || 0), 0);
+  return lines.map(l => { const L = S.items.filter(x => x.s[0] === l); return `<section class="sc l-${l}"><h2>${LINES[l]}<b>${got(L)}<small> / ${total(L)}点</small></b></h2><div class="bars">${K.filter(k => k[0] === l).map(k => { const x = by[k], p = total(x), t = sec(x); return `<div class="bar"><span>${esc(secName(k))}<small>${fmtTime(t)}(目安 ${fmtTime(p * 36)})</small></span><i><b style="width:${got(x) / p * 100}%"></b></i><em>${got(x)}/${p}</em></div>`; }).join('')}</div></section>`; }).join('');
+}
+function logMock() { addMock({ name: S.title, score: score(), max: full100(), sec: S.used }); return state().mocks[0].t; }
 function results() {
-  clearInterval(tick); const n = S.items.length; if (!n) { const b = S.back; S = null; saveSession(null); go(b); return; } const full = S.res.filter(r => r && r.right).length, ps = S.items.map(problem), sc = score100();
+  clearInterval(tick); const n = S.items.length; if (!n) { const b = S.back; S = null; saveSession(null); go(b); return; } const full = S.res.filter(r => r && r.right).length, ps = S.items.map(problem), sc = score(), secs = sections();
   const wrong = S.items.filter((it, i) => !S.res[i]?.right), by = {}; ps.forEach((p, i) => { const b = by[p.u.id] ||= { u: p.u, s: 0, n: 0 }; b.s += S.res[i]?.score || 0; b.n++; });
   const weak = Object.values(by).sort((a, b) => a.s / a.n - b.s / b.n)[0], pts = isMock();
   root.innerHTML = `<div class="res"><header class="ptop"><button class="ib" data-a="home" aria-label="閉じる">${icon('close')}</button><div class="ptitle"><b>${esc(S.title)}</b><span>結果</span></div></header>
-    <div class="rhead"><p class="big">${pts ? `${sc}<small>/ 100点</small>` : `${full}<small>${isSprint() ? '問正解' : `/ ${n}問`}</small>`}</p><p>${isSprint() ? (full > S.best ? `自己ベスト更新(前回 ${S.best}問)` : `自己ベストは ${S.best}問`) : `かかった時間 ${fmtTime(S.used)}　${weak && weak.s < weak.n ? `次に伸ばすなら <a href="#u-${weak.u.id}">${esc(weak.u.name)}</a>` : '全問正解です。'}`}</p>
+    <div class="rhead"><p class="big">${pts ? `${sc}<small>/ ${full100()}点</small>` : `${full}<small>${isSprint() ? '問正解' : `/ ${n}問`}</small>`}</p><p>${isSprint() ? (full > S.best ? `自己ベスト更新(前回 ${S.best}問)` : `自己ベストは ${S.best}問`) : `かかった時間 ${fmtTime(S.used)}　${weak && weak.s < weak.n ? `次に伸ばすなら <a href="#u-${weak.u.id}">${esc(weak.u.name)}</a>` : '全問正解です。'}`}</p>
       <div class="row">${wrong.length ? `<button class="btn pri" data-a="retry">まちがえた${wrong.length}問を解き直す</button>` : ''}${isSprint() ? '<button class="btn" data-a="re">もう一度</button>' : isMock() ? '' : '<button class="btn" data-a="cont">もっと解く</button>'}<button class="btn" data-a="home">終わる</button></div></div>
-    ${Object.keys(by).length > 1 ? `<div class="bars">${Object.values(by).map(b => `<div class="bar l-${b.u.line}"><span>${esc(b.u.name)}</span><i><b style="width:${b.s / b.n * 100}%"></b></i><em>${+(b.s).toFixed(1)}/${b.n}</em></div>`).join('')}</div>` : ''}
+    ${secs || (Object.keys(by).length > 1 ? `<div class="bars">${Object.values(by).map(b => `<div class="bar l-${b.u.line}"><span>${esc(b.u.name)}</span><i><b style="width:${b.s / b.n * 100}%"></b></i><em>${+(b.s).toFixed(1)}/${b.n}</em></div>`).join('')}</div>` : '')}
     <ol class="rlist">${ps.map((p, i) => { const r = S.res[i] || {}, v = r.inputs?.[0]; return `<li class="${r.right ? 'ok' : 'ng'}"><details><summary><span class="mk">${r.right ? '○' : r.score > 0 ? '△' : '✓'}</span><span class="rt">${esc(p.u.name)}　${esc(p.name)}</span><time>${fmtTime(r.sec || 0)}</time></summary><div class="rb">${qHTML(p)}<div class="ans"><b>あなたの答え</b><span>${v ? rich(p.fields[0].type === 'choice' ? p.fields[0].choices[+v] : v) : '空欄'}</span></div><div class="ans"><b>答え</b><span>${ansHTML(p.fields[0])}</span></div>${solHTML(p)}</div></details></li>`; }).join('')}</ol></div>`;
   root.onclick = e => { const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a, o = S; if (a === 'home') { S = null; saveSession(null); go(o.back); } else if (a === 'retry') start({ title: '解き直し', items: wrong, back: o.back }); else if (a === 're') { S = null; go('sprint-' + o.sid); } else if (a === 'cont') { const keys = o.more ? o.more.keys : [...new Set(o.items.map(x => x.k))].filter(k => GEN[k]), k = choose(keys, o.more?.lvs); start({ title: o.title.replace(/ 続き$/, '') + ' 続き', back: o.back, more: { keys, lvs: o.more?.lvs }, items: [{ k, seed: newSeed(k) }] }); } };
   root.oninput = root.onchange = root.onkeydown = null;
