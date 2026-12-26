@@ -25,8 +25,14 @@ function onTick() {
 }
 
 export const tableHTML = (T, cls = '') => `<div class="cmpw ${cls}"><table class="cmp"><thead><tr>${T[0].map(c => `<th scope="col">${rich(c)}</th>`).join('')}</tr></thead><tbody>${T.slice(1).map(r => `<tr>${r.map((c, i) => i ? `<td>${rich(c)}</td>` : `<th scope="row">${rich(c)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+/** 考察のグラフ。線は色だけでなく、線の種類と名前でも見分けられる。flip は縦軸を下向きにする(深さなど) */
+export function graphHTML(g) {
+  const W = 340, H = 220, L = 46, B = 40, X = v => L + (v - g.xr[0]) / (g.xr[1] - g.xr[0]) * (W - L - 14), h = H - B - 26, t = v => (v - g.yr[0]) / (g.yr[1] - g.yr[0]) * h, Y = v => g.flip ? 26 + t(v) : 26 + h - t(v), T = a => Array.isArray(a) ? a : [a, String(a)], D = ['', '7 4', '2 3'];
+  const tx = (x, y, s, o = '') => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${o}>${esc(s)}</text>`;
+  return `<figure class="gr">${g.lines.length > 1 || g.lines[0].n ? `<figcaption>${g.lines.map((l, i) => `<span class="g${i}"><svg viewBox="0 0 30 8" aria-hidden="true"><path d="M1 4h28" stroke-dasharray="${D[i]}"/></svg>${esc(l.n)}</span>`).join('')}</figcaption>` : ''}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(g.x)}と${esc(g.y)}のグラフ">${g.yt.map(T).map(([v, s]) => `<path d="M${L} ${Y(v)}H${W - 14}" class="gl"/>${tx(L - 5, Y(v) + 4, s, 'text-anchor="end"')}`).join('')}${g.xt.map(T).map(([v, s]) => `<path d="M${X(v)} 26v${h}" class="gl"/>${tx(X(v), H - B + 16, s, 'text-anchor="middle"')}`).join('')}<path d="M${L} 26v${h}H${W - 14}" class="ax"/>${tx(4, 14, g.y)}${tx(W - 14, H - 6, g.x, 'text-anchor="end"')}${g.lines.map((l, i) => `<path class="ln g${i}" stroke-dasharray="${D[i]}" d="M${l.p.map(([a, b]) => X(a).toFixed(1) + ' ' + Y(b).toFixed(1)).join('L')}"/>${g.dots ? l.p.map(([a, b]) => `<circle class="g${i}" cx="${X(a).toFixed(1)}" cy="${Y(b).toFixed(1)}" r="3"/>`).join('') : ''}`).join('')}</svg></figure>`;
+}
 /** 問題文(スマホで問いがかくれないよう先に出す)。考察は問いのあとに説明と表、並べかえは項目の一覧もつく */
-export const qHTML = p => `<div class="q">${rich(p.q)}</div>${p.lab ? `<div class="labq"><h3>${esc(p.lab.t)}</h3><p>${rich(p.lab.text)}</p>${tableHTML(p.lab.table)}</div>` : ''}${p.list ? `<ol class="ordq">${p.list.map((t, i) => `<li><i>${'アイウエ'[i]}</i>${rich(t)}</li>`).join('')}</ol>` : ''}`;
+export const qHTML = p => `<div class="q">${rich(p.q)}</div>${p.lab ? `<div class="labq"><h3>${esc(p.lab.t)}</h3><p>${rich(p.lab.text)}</p>${p.lab.graph ? graphHTML(p.lab.graph) : ''}${p.lab.table ? tableHTML(p.lab.table) : ''}</div>` : ''}${p.list ? `<ol class="ordq">${p.list.map((t, i) => `<li><i>${'アイウエ'[i]}</i>${rich(t)}</li>`).join('')}</ol>` : ''}`;
 const filled = r => (r?.inputs || []).some(v => v !== '' && v != null);
 function show() {
   P = problem(cur()); const r = R(); phase = r.score !== null && !isMock() ? 'done' : 'answer'; inputs = P.fields.map((_, i) => r.inputs[i] ?? '');

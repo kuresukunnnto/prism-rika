@@ -1,13 +1,19 @@
 // 問題の台帳: 教材から問題を組み立て、単元・例題・計算・考察・模試を同じ形で取り出す(画面には依存しない)
-import { UNITS, CALC, LABS, LINKS } from '../data/index.js';
+import { UNITS, CALC, LABS, LINKS, HARD, STEPS } from '../data/index.js';
 import { WAZA, WAZA_BY_ID } from '../data/waza.js';
 import { state, allow } from './store.js';
-export { UNITS, WAZA, WAZA_BY_ID, LABS, CALC };
-export const LINES = { b: '生物基礎', c: '化学基礎', e: '地学基礎' };
-export const LV = ['', '基本', '標準', '発展'];
+export { UNITS, WAZA, WAZA_BY_ID, LABS, CALC, HARD };
+export const LINES = { b: '生物基礎', c: '化学基礎', e: '地学基礎', j: '中学理科' };
+/** 受験で選ぶ科目。中学理科は、選ぶ科目ではなく復習コース */
+export const BASIC = ['b', 'c', 'e'], JR = 'j';
+export const LV = ['', '基本', '標準', '発展', '満点'];
 export const UNIT = Object.fromEntries(UNITS.map(u => [u.id, u]));
 export const byLine = Object.fromEntries(Object.keys(LINES).map(l => [l, UNITS.filter(u => u.line === l)]));
 export const linksOf = id => LINKS.filter(([a, b]) => a === id || b === id).map(([a, b, t]) => [UNIT[a === id ? b : a], t]);
+/** 高校の単元の土台になる、中学の単元 */
+export const baseOf = id => Object.keys(STEPS).filter(j => STEPS[j].includes(id)).map(j => UNIT[j]);
+/** 中学の単元の先にある、高校の単元 */
+export const nextOf = id => (STEPS[id] || []).map(x => UNIT[x]);
 export const cut = (s, n) => s.length > n ? s.slice(0, n) + '…' : s;
 
 /** 同じ種(seed)からは、いつも同じ問題をつくる */
@@ -38,6 +44,9 @@ const G = {
     const { name, s } = u.ords[i], M = 'アイウエ', idx = r.shuffle(s.map((_, j) => j)).slice(0, 4), S = [...idx].sort((a, b) => a - b), key = L => L.map(j => M[idx.indexOf(j)]).join(' → '), ans = key(S), w = new Set();
     for (const [a, b] of r.shuffle([[0, 1], [1, 2], [2, 3], [0, 2], [1, 3]])) { if (w.size >= 3) break; const x = [...S]; [x[a], x[b]] = [x[b], x[a]]; w.add(key(x)); }
     return { q: `次のア〜エを「${name}」の順に並べたものはどれか。`, list: idx.map(j => s[j]), fields: [choice(r, ans, [...w])], hint: '「前のものがないと起こらない」ものを後ろに置きます。確実な2つの順番だけでも、選択肢はしぼれます。', sol: [`${name}: ${s.map(x => `**${x}**`).join(' → ')}`] }; } },
+  c: { name: '2つの文の正誤', lv: 3, n: u => Math.floor(u.terms.length / 2), make(u, i, r) {
+    const T = u.terms, a = T[i], b = T[i + Math.floor(T.length / 2)], C = ['a正 b正', 'a正 b誤', 'a誤 b正', 'a誤 b誤'], st = t => { const ok = r.f() < .5, x = ok ? t : rivals(u, t, r, 1)[0]; return { ok, x, t, s: `「${t.n}」とは、「${x.d}」のことである。` }; }, A = st(a), B = st(b), k = (A.ok ? 0 : 2) + (B.ok ? 0 : 1);
+    return { q: `次のa、bの正誤の組み合わせとして正しいものはどれか。\na ${A.s}\nb ${B.s}`, fields: [{ type: 'choice', choices: C, ans: String(k) }], hint: '1文ずつ、「この説明は本当は何のことか」を言ってから判断しましょう。', sol: [`答えは **${C[k]}**。`, ...[['a', A], ['b', B]].map(([n, x]) => x.ok ? `${n}は正しい。` : `${n}は誤り。これは「${x.x.n}」の説明。正しくは ${line1(x.t)}`)] }; } },
 };
 /** 例題・計算・考察の型 */
 const exGen = (x, i) => ({ id: 'x' + (i + 1), ex: x, lv: x.lv, name: cut(x.q.replace(/\*\*|[「」]/g, ''), 34), count: 1, make: (u, _, r) => ({ q: x.q, fields: [choice(r, x.a, x.w)], hint: x.g, sol: [x.s], warn: x.n, guide: x.g }) });
@@ -46,9 +55,10 @@ const uniq3 = (ans, w) => [...new Set(w)].filter(x => x !== ans).slice(0, 3);
 const calcGens = c => { const f = { id: 'f_' + c.id, calc: 'f', lv: 2, name: '式を立てる: ' + c.name, count: 4, make: (u, i, r) => { const p = c.make(r); return { q: `${p.q}\n**答えを求める式**として正しいものを選びなさい(計算はしなくてよい)。`, fields: [choice(r, p.form, p.formW)], hint: p.tip, sol: [`正しい式: **${p.form}**`, ...p.steps] }; } };
   const n = { id: 'n_' + c.id, calc: 'n', lv: 3, name: '計算: ' + c.name, count: 4, make: (u, i, r) => { const p = c.make(r); return { q: p.q, fields: [choice(r, p.ans, uniq3(p.ans, p.wrong))], hint: p.tip, sol: p.steps }; } }; return c.make(rng(1)).form ? [f, n] : [n]; };
 const labGens = L => L.qs.map(([lv, q, a, w, g, s, n], j) => ({ id: `l_${L.id}_${j + 1}`, lab: L, lv, name: `考察: ${L.t}(${j + 1})`, count: 1, make: (u, _, r) => ({ lab: L, q, fields: [choice(r, a, w)], hint: g, sol: [s], warn: n }) }));
+const hardGen = x => ({ id: x.id, hard: x, lv: 4, name: '満点: ' + cut(x.q.replace(/\n/g, ' '), 30), count: 1, make: (u, _, r) => ({ q: x.q, fields: [choice(r, x.a, x.w)], hint: x.g, sol: [x.s], warn: x.n }) });
 UNITS.forEach(u => {
-  u.calc = CALC.filter(c => c.unit === u.id); u.labs = LABS.filter(l => l.unit === u.id);
-  u.gens = [...Object.entries(G).filter(([, g]) => g.n(u) > 0).map(([id, g]) => ({ id, name: g.name, lv: g.lv, count: g.n(u), make: g.make })), ...u.xs.map(exGen), ...u.calc.flatMap(calcGens), ...u.labs.flatMap(labGens)];
+  u.calc = CALC.filter(c => c.unit === u.id); u.labs = LABS.filter(l => l.unit === u.id); u.hard = HARD.filter(h => h.unit === u.id);
+  u.gens = [...Object.entries(G).filter(([, g]) => g.n(u) > 0).map(([id, g]) => ({ id, name: g.name, lv: g.lv, count: g.n(u), make: g.make })), ...u.xs.map(exGen), ...u.calc.flatMap(calcGens), ...u.labs.flatMap(labGens), ...u.hard.map(hardGen)];
 });
 export const GEN = {}; UNITS.forEach(u => u.gens.forEach(g => { GEN[u.id + '.' + g.id] = { u, g }; }));
 export const COUNT = Object.values(GEN).reduce((a, { g }) => a + g.count, 0);
@@ -68,7 +78,7 @@ export const valid = k => !!GEN[k];
 export const validItem = ({ k, seed }) => valid(k) && itemOf(seed) < GEN[k].g.count;
 export function problem({ k, seed }) {
   const { u, g } = GEN[k], i = itemOf(seed); if (!(i < g.count)) throw new Error(`${k} に項目${i}はない`);
-  return { ...g.make(u, i, rng(seed)), u, name: g.ex ? '例題' + EXNO[k] : g.name, lv: g.lv };
+  return { ...g.make(u, i, rng(seed)), u, name: g.ex ? '例題' + EXNO[k] : g.hard ? '難問' : g.name, lv: g.lv };
 }
 
 // ---- 採点 ----
@@ -82,7 +92,7 @@ export function grade(v, f) {
 /** 苦手・復習時期・レベルを考えて次の問題を選ぶ。計算を出すかどうかは設定に従う(ただし計算だけを選んだときは出す) */
 export function choose(keys, lvs, prev) {
   const sk = state().skills, now = Date.now(), A = keys.filter(k => GEN[k]); let ks = A.filter(k => allow(GEN[k].g)); if (!ks.length) ks = A; const L = ks.filter(k => !lvs || lvs.includes(GEN[k].g.lv)); if (L.length) ks = L; if (ks.length > 1) ks = ks.filter(k => k !== prev);
-  const w = ks.map(k => { const s = sk[k], g = GEN[k].g, b = /^[tdw]$/.test(g.id) ? 2.2 : g.id === 'o' ? 1 : .8; return b * (!s ? 1.2 : 0.35 + (1 - s.s) * 1.4 + (s.due <= now ? 0.6 : 0)); }); let x = Math.random() * w.reduce((a, b) => a + b, 0);
+  const w = ks.map(k => { const s = sk[k], g = GEN[k].g, b = /^[tdwc]$/.test(g.id) ? 2.2 : g.id === 'o' ? 1 : .8; return b * (!s ? 1.2 : 0.35 + (1 - s.s) * 1.4 + (s.due <= now ? 0.6 : 0)); }); let x = Math.random() * w.reduce((a, b) => a + b, 0);
   for (let i = 0; i < ks.length; i++) if ((x -= w[i]) <= 0) return ks[i]; return ks[ks.length - 1];
 }
 export const unitKeys = u => u.gens.map(g => u.id + '.' + g.id);
@@ -109,7 +119,15 @@ function subject(r, l) {
 }
 const one = l => ({ id: l, name: LINES[l], lines: [l], note: '用語・正誤・計算・実験考察をまとめて', n: MOCKN, min: 30, make: r => subject(r, l) });
 const two = (a, b) => ({ id: a + b, name: `${LINES[a]}+${LINES[b]}`, lines: [a, b], note: '本番と同じ、2科目を60分で', n: MOCKN * 2, min: 60, make: r => [...subject(r, a), ...subject(r, b)] });
-export const MOCKS = [one('b'), one('c'), one('e'), two('b', 'c'), two('b', 'e'), two('c', 'e')];
+/** 満点ねらい: 難問と、難しい小問までふくむ考察と、計算だけ */
+function top(r, l) {
+  const seen = new Set(), labs = r.shuffle(LABS.filter(x => UNIT[x.unit].line === l && x.qs.length > 2)).slice(0, 2).flatMap(x => x.qs.map((_, j) => item(`${x.unit}.l_${x.id}_${j + 1}`, 0, r))), calc = l === 'c' ? pick(r, l, 2, g => allow(g) && g.calc === (state().settings.calc === 'form' ? 'f' : 'n'), seen) : [];
+  return [...order(pick(r, l, 12 - labs.length - calc.length, g => !!g.hard, seen)), ...calc, ...labs];
+}
+const best = l => ({ id: 'h' + l, name: LINES[l] + ' 満点ねらい', lines: [l], note: '組み合わせて考える難問と、グラフや表の考察だけ', n: 12, min: 25, make: r => top(r, l) });
+/** 中学理科の実力テスト。1単元1題 */
+const jr = { id: 'j', name: '中学理科 実力テスト', lines: ['j'], note: '全単元から1題ずつ。弱い単元がわかる', n: byLine.j.length, min: 25, make: r => byLine.j.map(u => { const g = u.gens.filter(g => g.ex)[r.int(3)]; return item(u.id + '.' + g.id, 0, r); }) };
+export const MOCKS = [one('b'), one('c'), one('e'), two('b', 'c'), two('b', 'e'), two('c', 'e'), best('b'), best('c'), best('e'), jr];
 export const makeMock = (m, seed) => m.make(rng(seed));
 /** 60秒ダッシュ。すぐ答えられる四択だけを使う */
 export const SPRINT = Object.fromEntries(Object.entries(LINES).map(([l, n]) => [l, [n + 'の用語', byLine[l].map(u => u.id + '.t')]]));
@@ -118,9 +136,10 @@ export const SPRINT = Object.fromEntries(Object.entries(LINES).map(([l, n]) => [
 export const BOOKS = [
   { id: 1, name: '基礎', mark: '白', note: '説明を読んで用語を選ぶ。まずはここから全部', ok: g => g.id === 't' },
   { id: 2, name: '標準', mark: '黄', note: '用語を書く、順番に並べる', ok: g => g.id === 'w' || g.id === 'o' },
-  { id: 3, name: '発展', mark: '青', note: '正誤とその理由。共通テストで差がつく問題', ok: g => !!g.ex || g.id === 'd' },
+  { id: 3, name: '発展', mark: '青', note: '正誤とその理由。共通テストで差がつく問題', ok: g => !!g.ex || g.id === 'd' || g.id === 'c' },
   { id: 4, name: '計算', mark: '赤', note: '式を選ぶだけの問題と、答えまで出す問題', ok: g => !!g.calc },
   { id: 5, name: '考察', mark: '黒', note: '実験や表を読んで答える', ok: g => !!g.lab },
+  { id: 6, name: '満点', mark: '金', note: '2つ以上の知識を組み合わせる難問', ok: g => !!g.hard },
 ];
 /** 1冊の1単元分 [{k, i}]。i は項目番号なので、教材を足しても記録はずれない */
 export const pages = (b, uid) => UNIT[uid].gens.filter(b.ok).flatMap(g => Array.from({ length: g.count }, (_, i) => ({ k: uid + '.' + g.id, i })));
