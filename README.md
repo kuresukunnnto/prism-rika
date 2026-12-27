@@ -35,3 +35,5 @@
 - 記録は「単元.種類.番号」で残るので、用語や例題は単元の最後に足す
 
 直したら `node tests/content.test.mjs` と `node tests/study.test.mjs` で、答えの漏れや選択肢の重複、オフライン用の一覧の抜けを確かめます。`js/` にファイルを足したときは `sw.js` の一覧にも足してください。`manifest.webmanifest` の `id` と記録のキーは、公開後は変えないでください。
+
+[Astrolabe](https://github.com/kuresukunnnto/astrolabe) の一括設定(志望校・試験日・共通テストの日・科目)は、共通のキー `astrolabe-share-v1` を `js/core/share.js` が読んで、計画に写します。このアプリからそのキーには書きません。形は Astrolabe の README にあります。

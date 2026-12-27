@@ -332,3 +332,5 @@ sub,sup{font-size:.72em;line-height:0;position:relative;vertical-align:baseline}
 /* 共通テスト型の模試: 大問の見出しと、大問別の得点 */
 .pal .ps{flex:none;align-self:center;font:700 13px var(--head);color:var(--ln);border-left:3px solid var(--ln);padding-left:6px;margin-left:4px}.qsec{font:700 15px/1.5 var(--head);margin:0 0 6px;padding-left:10px;border-left:4px solid var(--ln)}
 .sc{max-width:900px;margin:20px auto;padding:0 16px}.sc h2{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.sc h2 b{font-size:26px}.sc h2 small{font-size:14px}.res .sc .bars{padding:0;margin:8px 0 0}.sc .bar{grid-template-columns:minmax(0,13em) minmax(0,1fr) 3.4em}.sc .bar small{display:block;font:400 13px var(--body);color:var(--sub)}
+/* Astrolabe の一括設定の知らせ */
+.shn{border-left:3px solid var(--good);background:var(--wash);padding:12px 14px;margin:0 0 16px;border-radius:0 3px 3px 0}.shn p{margin:0}.shn .row{margin:10px 0 0}
