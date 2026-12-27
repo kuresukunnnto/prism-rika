@@ -1,6 +1,6 @@
 // 教材と、そこからつくる全部の問題の検査
 import fs from 'node:fs'; import { ROOT, ok, done } from './load.mjs';
-const B = await import('../js/core/bank.js'), F = await import('../js/ui/figs.js'), S = await import('../js/core/store.js');
+const B = await import('../js/core/bank.js'), F = await import('../js/ui/figs.js'), S = await import('../js/core/store.js'), { TWINS } = await import('../js/data/index.js');
 const { UNITS, GEN, UNIT } = B, bold = (s, w) => ok((s.match(/\*\*/g) || []).length % 2 === 0, `${w} の太字が閉じていない: ${s.slice(0, 30)}`);
 ok(new Set(UNITS.map(u => u.id)).size === UNITS.length, '単元のidが重複');
 for (const u of UNITS) {
@@ -19,6 +19,11 @@ for (const [k, { g }] of Object.entries(GEN)) for (let i = 0; i < g.count; i++) 
   else ok([f.ans, ...f.alt].every(a => B.grade(a, f) === 'ok') && B.grade('ちがう答え', f) === 'ng', `${k}#${seed} の採点`);
   if (s === 333) ok(JSON.stringify(B.problem({ k, seed }).fields) === JSON.stringify(p.fields), `${k}#${seed} が毎回変わる`);
 }
+// 四択に、同じ説明があてはまる用語の組(TWINS)が並ばないか。正解の用語との組だけを見る
+const termOf = Object.fromEntries(UNITS.flatMap(u => u.terms.map(t => [t.n, t]))), isTwin = new Set(TWINS.flatMap(([a, b]) => [a + '/' + b, b + '/' + a]));
+for (const [a, b] of TWINS) ok(termOf[a] && termOf[b], `TWINS の「${a}:${b}」にあたる用語がない`);
+for (const u of UNITS) u.terms.forEach((t, i) => { if (!TWINS.some(x => x.includes(t.n))) return;
+  for (let s = 1; s <= 200; s++) { const f = B.problem({ k: u.id + '.t', seed: i * 1000 + s }).fields[0]; ok(f.choices.length === 4 && !f.choices.some(x => isTwin.has(t.n + '/' + x)), `${u.id}「${t.n}」の四択に正解が2つ: ${f.choices}`); } });
 for (const c of ['', 'form', 'none']) {
   S.setting('calc', c);
   for (const m of B.MOCKS) for (let s = 1; s <= 30; s++) { const L = B.makeMock(m, s); ok(L.length === m.n && L.every(B.validItem), `模試 ${m.id} が${L.length}題(計算 ${c})`); ok(new Set(L.map(x => x.k + Math.floor(x.seed / 1000))).size === L.length, `模試 ${m.id} に同じ問題`); ok(m.real || m.part || L.every(x => c === '' || !x.k.includes('.n_')) && (m.real || m.part || L.every(x => c !== 'none' || !x.k.includes('.f_'))), `模試 ${m.id} の計算の設定 ${c}`); }

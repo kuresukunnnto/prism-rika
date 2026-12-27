@@ -1,5 +1,5 @@
 // 問題の台帳: 教材から問題を組み立て、単元・例題・計算・考察・模試を同じ形で取り出す(画面には依存しない)
-import { UNITS, CALC, LABS, LINKS, HARD, STEPS } from '../data/index.js';
+import { UNITS, CALC, LABS, LINKS, HARD, STEPS, TWINS } from '../data/index.js';
 import { WAZA, WAZA_BY_ID } from '../data/waza.js';
 import { state, allow, bkMark } from './store.js';
 export { UNITS, WAZA, WAZA_BY_ID, LABS, CALC, HARD };
@@ -25,13 +25,14 @@ const choice = (r, ans, wrong) => { const c = r.shuffle([ans, ...wrong]); return
 
 // ---- 用語の問題 ----
 const names = t => [t.n, ...t.alt];
+const twin = new Set(TWINS.flatMap(([a, b]) => [a + '/' + b, b + '/' + a]));
 /** まちがいの選択肢にする用語。同じ種類のものを、同じ単元、近い単元、同じ科目の順に集める */
 function rivals(u, t, r, n = 3) {
   const L = byLine[u.line], i = L.indexOf(u), seen = new Set(names(t)), out = [];
-  const add = us => { for (const x of r.shuffle(us.flatMap(v => v.terms).filter(x => x !== t && x.c === t.c))) { if (out.length >= n) return; if (names(x).some(m => seen.has(m)) || t.d.includes(x.n)) continue; names(x).forEach(m => seen.add(m)); out.push(x); } };
+  const add = us => { for (const x of r.shuffle(us.flatMap(v => v.terms).filter(x => x !== t && x.c === t.c))) { if (out.length >= n) return; if (names(x).some(m => seen.has(m)) || t.d.includes(x.n) || twin.has(t.n + '/' + x.n)) continue; names(x).forEach(m => seen.add(m)); out.push(x); } };
   add([u]);
   for (let d = 1; out.length < n && d < L.length; d++) add([L[i - d], L[i + d]].filter(Boolean));
-  if (out.length < n) for (const x of r.shuffle(u.terms.filter(x => x !== t && x.c !== t.c && !names(x).some(m => seen.has(m))))) { if (out.length >= n) break; out.push(x); }
+  if (out.length < n) for (const x of r.shuffle(u.terms.filter(x => x !== t && x.c !== t.c && !names(x).some(m => seen.has(m)) && !twin.has(t.n + '/' + x.n)))) { if (out.length >= n) break; out.push(x); }
   return out;
 }
 const line1 = t => `**${t.n}**${t.alt.length ? `(${t.alt.join('、')})` : ''}…${t.d}`;

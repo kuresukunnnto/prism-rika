@@ -6,6 +6,8 @@ const SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹', sup = n => (n < 0 ? '⁻' : '') + [..
 export const num = x => String(+Number(x).toPrecision(3));
 /** a×10ⁿ の形 */
 export const sci = x => { let e = Math.floor(Math.log10(x) + 1e-9), m = +(x / 10 ** e).toPrecision(2); if (m >= 10) { m /= 10; e++; } return `${m.toFixed(1)}×10${sup(e)}`; };
+/** 質量のように、途中で丸めずに出す数 */
+const full = x => String(+Number(x).toPrecision(6));
 const pick = (r, a) => a[r.int(a.length)], u = (x, t) => num(x) + t;
 
 const SUB = [['水 H₂O', 18], ['二酸化炭素 CO₂', 44], ['水酸化ナトリウム NaOH', 40], ['アンモニア NH₃', 17], ['メタン CH₄', 16], ['酸素 O₂', 32], ['炭酸カルシウム CaCO₃', 100]];
@@ -63,12 +65,12 @@ export const CALC = [
       ans: u(m * 22.4, 'L'), wrong: [u(m * 11.2, 'L'), u(m * 44.8, 'L'), u(m * M, 'L'), '22.4L', u(m * 2.24, 'L')], steps: [`まずmolに直す: ${num(w)} ÷ ${M} = ${num(m)}mol。`, `1molで22.4Lなので ${num(m)} × 22.4 = **${num(m * 22.4)}L**。`], tip: 'gから直接Lにはいけません。必ずmolを通ります(g→mol→L)。' }; } },
   { id: 'conc', unit: 'c-conc', name: 'モル濃度', make(r) {
     const [n, M] = pick(r, [['水酸化ナトリウム NaOH', 40], ['グルコース C₆H₁₂O₆', 180], ['塩化ナトリウム NaCl', 58.5], ['尿素 CO(NH₂)₂', 60]]), m = pick(r, [0.1, 0.2, 0.05]), v = pick(r, [100, 200, 250, 500]), c = m / (v / 1000);
-    return { q: `${n} ${num(m * M)}gを水にとかして${v}mLにした。モル濃度は何mol/Lか。(式量または分子量は${M}とする)`, form: `(${num(m * M)} ÷ ${M}) ÷ ${v / 1000}`, formW: [`(${num(m * M)} ÷ ${M}) × ${v / 1000}`, `${num(m * M)} ÷ ${v / 1000}`, `(${M} ÷ ${num(m * M)}) ÷ ${v / 1000}`],
-      ans: u(c, 'mol/L'), wrong: [u(m, 'mol/L'), u(m * v / 1000, 'mol/L'), u(c * 2, 'mol/L'), u(c / 10, 'mol/L'), u(c / 2, 'mol/L')], steps: [`molに直す: ${num(m * M)} ÷ ${M} = ${m}mol。`, `体積をLに直す: ${v}mL = ${v / 1000}L。`, `mol ÷ L なので ${m} ÷ ${v / 1000} = **${num(c)}mol/L**。`], tip: '単位のmol/Lが、そのまま式です(mol ÷ L)。' }; } },
+    return { q: `${n} ${full(m * M)}gを水にとかして${v}mLにした。モル濃度は何mol/Lか。(式量または分子量は${M}とする)`, form: `(${full(m * M)} ÷ ${M}) ÷ ${v / 1000}`, formW: [`(${full(m * M)} ÷ ${M}) × ${v / 1000}`, `${full(m * M)} ÷ ${v / 1000}`, `(${M} ÷ ${full(m * M)}) ÷ ${v / 1000}`],
+      ans: u(c, 'mol/L'), wrong: [u(m, 'mol/L'), u(m * v / 1000, 'mol/L'), u(c * 2, 'mol/L'), u(c / 10, 'mol/L'), u(c / 2, 'mol/L')], steps: [`molに直す: ${full(m * M)} ÷ ${M} = ${m}mol。`, `体積をLに直す: ${v}mL = ${v / 1000}L。`, `mol ÷ L なので ${m} ÷ ${v / 1000} = **${num(c)}mol/L**。`], tip: '単位のmol/Lが、そのまま式です(mol ÷ L)。' }; } },
   { id: 'need', unit: 'c-conc', name: '必要な溶質の質量', make(r) {
     const c = pick(r, [0.1, 0.2, 0.5, 1]), v = pick(r, [100, 200, 500]), M = pick(r, [40, 58.5, 60]), n = c * v / 1000, nm = { 40: '水酸化ナトリウム NaOH', 58.5: '塩化ナトリウム NaCl', 60: '尿素 CO(NH₂)₂' }[M];
     return { q: `${c}mol/Lの${nm}水溶液を${v}mLつくるのに必要な溶質は何gか。(式量または分子量は${M}とする)`, form: `${c} × ${v / 1000} × ${M}`, formW: [`${c} ÷ ${v / 1000} × ${M}`, `${c} × ${v} × ${M}`, `${c} × ${v / 1000} ÷ ${M}`],
-      ans: u(n * M, 'g'), wrong: [u(c * M, 'g'), u(n * M * 10, 'g'), u(n * M * 2, 'g'), u(n * M / 2, 'g'), u(n * M / 10, 'g')], steps: [`体積をLに直す: ${v}mL = ${v / 1000}L。`, `必要な物質量: ${c} × ${v / 1000} = ${num(n)}mol。`, `gに直す: ${num(n)} × ${M} = **${num(n * M)}g**。`], tip: '濃度×体積(L)でmolが出ます。あとは1molの重さをかけるだけ。' }; } },
+      ans: full(n * M) + 'g', wrong: [c * M, n * M * 10, n * M * 2, n * M / 2, n * M / 10].map(x => full(x) + 'g'), steps: [`体積をLに直す: ${v}mL = ${v / 1000}L。`, `必要な物質量: ${c} × ${v / 1000} = ${num(n)}mol。`, `gに直す: ${num(n)} × ${M} = **${full(n * M)}g**。`], tip: '濃度×体積(L)でmolが出ます。あとは1molの重さをかけるだけ。' }; } },
   { id: 'react', unit: 'c-eq', name: '反応する量(質量)', make(r) {
     const [eq, A, Ma, ca, B, Mb, cb] = pick(r, [['CH₄ + 2O₂ → CO₂ + 2H₂O', 'CH₄', 16, 1, 'H₂O', 18, 2], ['2H₂ + O₂ → 2H₂O', 'O₂', 32, 1, 'H₂O', 18, 2], ['C₃H₈ + 5O₂ → 3CO₂ + 4H₂O', 'C₃H₈', 44, 1, 'H₂O', 18, 4], ['2Mg + O₂ → 2MgO', 'O₂', 32, 1, 'MgO', 40, 2], ['C₂H₅OH + 3O₂ → 2CO₂ + 3H₂O', 'C₂H₅OH', 46, 1, 'CO₂', 44, 2]]), m = pick(r, [0.1, 0.25, 0.5, 2]), nb = m * cb / ca;
     return { q: `${eq} の反応で、${A} ${num(m * Ma)}gがすべて反応した。生じる${B}は何gか。(${A}=${Ma}、${B}=${Mb}とする)`, form: `(${num(m * Ma)} ÷ ${Ma}) × ${cb} × ${Mb}`, formW: [`${num(m * Ma)} × ${cb}`, `(${num(m * Ma)} ÷ ${Ma}) × ${Mb}`, `(${num(m * Ma)} ÷ ${Mb}) × ${cb} × ${Ma}`],
