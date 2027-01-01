@@ -20,7 +20,7 @@ export function tasks(p, now = new Date()) {
   if (due) T('rev', '', '復習', `前にまちがえた問題と、忘れるころの問題`, 'review');
   if (ph === 0) {
     const left = planUnits(p).filter(u => !doneUnit(p, u)), doneToday = planUnits(p).filter(u => { const t = (p.done || {})['u:' + u]; return t && today(new Date(t)) === d; }), n = Math.max(1, Math.min(4, Math.ceil(pace(p, now).per - .15))), show = [...doneToday, ...left].slice(0, Math.max(n, doneToday.length));
-    show.forEach(u => out.push({ id: 'u:' + u, line: UNIT[u].line, name: UNIT[u].name, note: '解説を赤シートで読み、10問テストで確かめる', go: 'unit', u }));
+    show.forEach(u => out.push({ id: 'u:' + u, line: UNIT[u].line, name: UNIT[u].name, note: '授業を読み、10問テストで確かめる', go: 'unit', u }));
   } else {
     const weak = main.flatMap(l => byLine[l]).sort((a, b) => mastery(a).m - mastery(b).m).slice(0, 6), u = weak[day % weak.length];
     T('x', u.line, u.name, ph === 1 ? '弱い単元の発展問題を15問' : '最後の確認を15問', 'hard:' + u.id);
