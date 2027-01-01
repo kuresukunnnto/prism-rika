@@ -7,6 +7,7 @@ import * as WK from './core/weak.js';
 import * as plan from './ui/plan.js';
 import { pull } from './core/share.js';
 import { FIGS } from './ui/figs.js';
+import * as LS from './ui/lesson.js';
 import { installHTML, promptInstall, standalone, onInstallChange } from './ui/install.js';
 const st = store.state, main = $('#main'), nav = $('#nav');
 const ST = ['未学習', '学習中', 'もう少し', '定着'], L3 = BASIC, LA = Object.keys(LINES);
@@ -32,10 +33,11 @@ function home() {
   const Q = [['復習', 'review', 'data-act="review"', nr], ['用語カード', 'card', 'data-go="cards"', cards], ['弱点', 'diag', 'data-go="weak"'], ['計画', 'cal', 'data-go="plan"'], ['問題集', 'book', 'data-go="b"'], ['共テ対策', 'clock', 'data-go="kyo"'], ['計算', 'calc', 'data-go="calc"'], standalone() ? ['考察', 'flask', 'data-go="b-5"'] : ['アプリ追加', 'phone', 'data-go="app"']];
   main.innerHTML = `<div class="hero home"><div class="wrap"><div class="brand"><b><span class="wm">Prism</span><small>理科基礎</small></b><p class="day"><b>${d.n}</b>/${goal}問${sk ? `<small>${sk}日連続</small>` : ''}</p><button class="ib" data-go="search" aria-label="単元・用語をさがす">${icon('search')}</button></div><div class="dayb" role="img" aria-label="きょうの目標${goal}問のうち${d.n}問"><i style="width:${Math.min(100, d.n / goal * 100)}%"></i></div>
     ${!s.settings.subs?.length ? `<div class="pickg"><p>どの科目を使いますか?(いくつでも。あとから変えられます)</p><div class="sel4">${L3.map(l => `<button data-pick="${l}" aria-pressed="${picked.has(l)}">${LINES[l]}</button>`).join('')}</div>${picked.size ? '<button class="btn lt" data-act="picked">この科目で始める</button>' : '<a class="helpl" href="#pick">2科目をまだ決めていないなら</a>'}</div>` : ''}
-    <div class="next l-${u.line}"><a href="#u-${u.id}"><small>${LINES[u.line]}線　${u.era}　${ST[store.level(u)]}</small><b>${esc(u.name)}</b></a><button class="btn pri" data-start="${u.id}">解く</button></div></div></div>
+    <div class="next l-${u.line}"><a href="#u-${u.id}"><small>${LINES[u.line]}線　${u.era}　${ST[store.level(u)]}</small><b>${esc(u.name)}</b></a>${LS.LESSONS[u.id] && !LS.done(u.id) ? `<button class="btn pri" data-learn="${u.id}">学ぶ</button>` : `<button class="btn pri" data-start="${u.id}">解く</button>`}</div></div></div>
   <div class="wrap board2">
     ${ses ? `<button class="resume" data-go="play"><b>${esc(ses.title)}の続きから</b><span>${ses.more ? `${ses.i + 1}問目` : `${ses.i + 1} / ${ses.items.length}問目`}${ses.limit ? `　残り ${fmtTime(Math.max(0, ses.limit - ses.used))}` : ''}</span></button>` : ''}
     <div class="quick">${Q.map(([n, ic, a, c]) => `<button ${a}>${icon(ic)}<span>${n}</span>${c ? `<em>${c > 99 ? '99+' : c}</em>` : ''}</button>`).join('')}</div>
+    <section class="full"><h2>はじめて学ぶ</h2>${LS.resume(myUnits())}</section>
     ${plan.homeCard()}${tewaza()}<section class="full"><h2>土台と仕上げ</h2><div class="figl">${lk('jr', JR, 'review', '中学理科の復習', `${byLine[JR].length}単元。高校の単元で止まったら、ここへもどる`)}${lk('top', u.line === JR ? 'b' : u.line, 'diag', '満点ねらい', `難問${HARD.length}題と、グラフや表を読む考察`)}</div></section>
     <section class="full"><h2>路線図</h2>${maps()}</section></div>`;
 }
@@ -49,6 +51,10 @@ function railmap(l) {
 }
 function maps() { const S = subs(); return `<div class="legend">${S.map(l => `<span class="l-${l}"><i class="ln"></i>${LINES[l]}</span>`).join('')}<span>${[0, 1, 2, 3].map(i => `<i class="st s${i}"></i>`).join('')} 右ほど定着</span></div><div class="hm2">${S.map(railmap).join('')}</div>`; }
 
+/* ---------- はじめて学ぶ ---------- */
+let ll = '';
+function learnPage() { const S = [...basics(), JR], l = ll || (S.includes(lastLine()) ? lastLine() : S[0]), N = byLine[l].filter(u => LS.done(u.id)).length; main.innerHTML = head('はじめて学ぶ', '問題を解く前に、読んで、図を見て、たしかめながら理解する') + `<div class="fbar"><div class="wrap">${subChips(l, 'data-ll', false, S)}</div></div><div class="wrap">${LS.course(byLine[l], N, l === JR)}</div>`; }
+
 /* ---------- 単元 ---------- */
 const topbar = (t = '') => `<div class="brand"><button class="ib" data-act="back" aria-label="戻る">${icon('back')}</button><b>${esc(t)}</b><button class="ib" data-go="search" aria-label="さがす">${icon('search')}</button></div>`;
 const tile = (h, t, d, l = '') => `<a class="tile ${l ? 'l-' + l : ''}" href="#${h}"><b>${esc(t)}</b><span>${esc(d)}</span></a>`;
@@ -58,10 +64,14 @@ const uLinks = L => `<p class="pre">${L.map(u => `<a class="l-${u.line}" href="#
 const figBtn = f => `<a class="mapb l-${FIGS[f].line}" href="#z-${f}">${icon('flask')}<span><b>${esc(FIGS[f].name)}</b><span>${esc(FIGS[f].note)}</span></span>${icon('right')}</a>`;
 const termList = (L, k = x => x) => `<dl class="trm">${L.map(x => { const t = k(x); return `<div class="l-${x.u?.line || ''}"><dt>${rich(t.n)}${t.alt.length ? `<small>${rich(t.alt.join('、'))}</small>` : ''}</dt><dd>${rich(t.d)}</dd></div>`; }).join('')}</dl>`;
 const ordHTML = o => `<div class="ordv"><h3>${esc(o.name)}</h3><ol>${o.s.map(x => `<li>${rich(x)}</li>`).join('')}</ol></div>`;
+let openUnit = '';
+/** 単元のタブは、はじめて開いたときは授業(読み終わっていれば要点)から */
 function unit(id) {
   const u = UNIT[id]; if (!u) return home(); st().last = id; store.save(); const wz = wazaUnit(id), ln = linksOf(id).filter(([x]) => subs().includes(x.line)), xs = EX.filter(e => e.u === u), red = !!st().settings.red;
-  const T = [['read', '解説'], ['term', `用語<small>${u.terms.length}</small>`], ['ex', `例題<small>${xs.length}</small>`], ['go', '演習']], tb = T.some(t => t[0] === tabOf('u', 'read')) ? tabOf('u', 'read') : 'read';
+  const les = !!LS.LESSONS[id], T = [...(les ? [['les', '授業']] : []), ['read', '要点'], ['term', `用語<small>${u.terms.length}</small>`], ['ex', `例題<small>${xs.length}</small>`], ['go', '演習']], def = les && !LS.done(id) ? 'les' : 'read', tb = openUnit !== id ? def : T.some(t => t[0] === tabOf('u', def)) ? tabOf('u', def) : def;
+  if (openUnit !== id) { openUnit = id; setTab('u', tb); }
   const body = {
+    les: () => LS.html(u, neigh(u)[1]),
     read: () => `${u.fig ? figBtn(u.fig) : ''}${u.line === JR ? '' : `<div class="base"><b>土台になる中学の単元</b>${uLinks(baseOf(id))}</div>`}<div class="sheetbar"><h2>ポイント</h2><button class="chip" data-act="red" aria-pressed="${red}">赤シート</button></div><section class="rs"><div class="shelf read">${u.pts.map(([t, b], i) => `<article class="pt"><h3><small>${i + 1}/${u.pts.length}</small>${esc(t)}</h3><p>${rich(b)}</p></article>`).join('')}</div></section>
     ${u.tabs.length ? `<section class="rs"><h2>比べる</h2>${u.tabs.map(t => `<h3 class="cmph">${rich(t.name)}</h3>${player.tableHTML([['', ...t.cols], ...t.rows], 'l-' + u.line)}`).join('')}</section>` : ''}
     ${u.ords.length ? `<section><h2>順番と流れ</h2><div class="ordvs">${u.ords.map(ordHTML).join('')}</div></section>` : ''}
@@ -70,7 +80,8 @@ function unit(id) {
     ex: () => `<section>${exRows(xs)}</section>`,
     go: () => `<div class="quick q3"><button data-start="${id}">${icon('drill')}<span>おまかせ</span></button><button data-act="ten" data-u="${id}">${icon('clock')}<span>10問テスト</span></button><button data-go="b-1-${id}">${icon('book')}<span>問題集</span></button></div>${u.calc.length ? `<section><h2>計算</h2>${calcRows(u.calc)}</section>` : ''}${u.labs.length ? `<section><h2>実験・考察</h2>${labRows(u.labs)}</section>` : ''}${u.hard.length ? `<section><h2>満点ねらい</h2>${hardRows(u.hard)}</section>` : ''}<section><h2>種類をしぼる</h2><ul class="skills">${u.gens.filter(g => !g.ex && !g.calc && !g.lab && !g.hard).map(g => { const k = st().skills[u.id + '.' + g.id]; return `<li><button data-skill="${u.id}.${g.id}"><span class="lvt v${g.lv}">${LV[g.lv]}</span><b>${esc(g.name)}</b><span class="mt" aria-label="定着度${Math.round((k?.s || 0) * 100)}%"><i style="width:${(k?.s || 0) * 100}%"></i></span><em>${k ? `${k.ok}/${k.n}` : '未'}</em></button></li>`; }).join('')}</ul></section>`,
   };
-  main.innerHTML = `<div class="hero slim uh1"><div class="wrap">${topbar()}<div class="uhd l-${u.line}"><p><i class="st s${store.level(u)}"></i>${esc(LINES[u.line])}線　${u.era}</p><h1>${esc(u.name)}</h1><button class="btn lt" data-start="${id}">解く</button></div><div class="nbs">${neigh(u).map((x, i) => x ? `<a href="#u-${x.id}">${i ? '' : icon('left')}<span>${esc(x.name)}</span>${i ? icon('right') : ''}</a>` : '<span></span>').join('')}</div></div></div>${tabs('u', T, tb)}<div class="wrap unit l-${u.line}">${body[tb]()}</div>`;
+  main.innerHTML = `<div class="hero slim uh1"><div class="wrap">${topbar()}<div class="uhd l-${u.line}"><p><i class="st s${store.level(u)}"></i>${esc(LINES[u.line])}線　${u.era}</p><h1>${esc(u.name)}</h1>${les && tb !== 'les' ? `<button class="btn lt" data-tb="u|les">授業を読む</button>` : `<button class="btn lt" data-start="${id}">解く</button>`}</div><div class="nbs">${neigh(u).map((x, i) => x ? `<a href="#u-${x.id}">${i ? '' : icon('left')}<span>${esc(x.name)}</span>${i ? icon('right') : ''}</a>` : '<span></span>').join('')}</div></div></div>${tabs('u', T, tb)}<div class="wrap unit l-${u.line}">${body[tb]()}</div>`;
+  if (tb === 'les') LS.mount(main);
 }
 const mt = k => { const x = st().skills[k]; return `<span class="mt" aria-label="定着度${Math.round((x?.s || 0) * 100)}%"><i style="width:${(x?.s || 0) * 100}%"></i></span>`; };
 /** 計算の1つの型に、「式だけ」と「答えまで」の2つのボタン */
@@ -171,7 +182,7 @@ function calcPage() {
 const jrSet = () => `<div class="chips">${[['', '入れない'], ['1', '入れる']].map(([v, n]) => `<button class="chip" data-jr="${v}" aria-pressed="${(st().settings.jr ? '1' : '') === v}">${n}</button>`).join('')}</div>`;
 function jrPage() {
   const U = byLine[JR], er = [...new Set(U.map(u => u.era))], n = U.filter(u => store.level(u) === 3).length;
-  main.innerHTML = head('中学理科の復習', `${U.length}単元のうち${n}単元が定着`) + `<div class="wrap"><section><h2>どこから始める?</h2><p>全部をやり直さなくて大丈夫です。まず実力テストで弱い単元を見つけて、そこだけ読みましょう。高校の単元の解説にも、土台になる中学の単元へのリンクがあります。</p><div class="row"><button class="btn pri" data-mock="j">実力テスト(${U.length}題)</button><button class="btn" data-act="jrgo">中学理科から10問</button></div></section>
+  main.innerHTML = head('中学理科の復習', `${U.length}単元のうち${n}単元が定着`) + `<div class="wrap"><section><h2>どこから始める?</h2><p>全部をやり直さなくて大丈夫です。まず実力テストで弱い単元を見つけて、そこだけ読みましょう。高校の単元の「要点」にも、土台になる中学の単元へのリンクがあります。</p><div class="row"><button class="btn pri" data-mock="j">実力テスト(${U.length}題)</button><button class="btn" data-act="jrgo">中学理科から10問</button></div></section>
     ${er.map(e => `<section><h2>${e}</h2><ul class="lnk">${U.filter(u => u.era === e).map(u => `<li class="l-j"><a href="#u-${u.id}"><b><i class="st s${store.level(u)}"></i> ${esc(u.name)}</b><span>この先: ${nextOf(u.id).map(x => esc(x.name)).join('、')}</span></a></li>`).join('')}</ul></section>`).join('')}
     <section><h2>路線図やおまかせ演習にも中学理科を</h2>${jrSet()}</section></div>`;
 }
@@ -268,7 +279,7 @@ function appPage() { main.innerHTML = head('ホーム画面に追加', 'アプ�
 
 /* ---------- ルーター ---------- */
 let prev = '', hist = [];
-const TAB = [[/^(x|x-.*)$/, 'x'], [/^(w|w-.*)$/, 'w'], [/^(z|z-.*|gl|cmp)$/, 'z'], [/^stats/, 'stats'], [/^(drill|sprint.*|b|b-.*|calc|top|kyo|l-.*|weak|cards.*|mock.*)$/, 'drill'], [/^play/, '']];
+const TAB = [[/^(x|x-.*)$/, 'x'], [/^(w|w-.*)$/, 'w'], [/^(z|z-.*|gl|cmp)$/, 'z'], [/^stats/, 'stats'], [/^learn/, 'home'], [/^(drill|sprint.*|b|b-.*|calc|top|kyo|l-.*|weak|cards.*|mock.*)$/, 'drill'], [/^play/, '']];
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home'; if (prev === 'play' && h !== 'play') player.leave(); if (h !== prev) { hist.push(prev); hist = hist.slice(-30); } prev = h;
   main.onclick = main.oninput = main.onchange = main.onkeydown = null; document.body.classList.toggle('playing', h === 'play'); document.body.classList.toggle('redon', !!st().settings.red);
@@ -276,13 +287,13 @@ function route() {
   const swap = to => { history.replaceState(null, '', '#' + to); hist.pop(); prev = to; }, i = h.indexOf('-'), [a, r] = i < 0 ? [h, ''] : [h.slice(0, i), h.slice(i + 1)];
   if (h === 'play') player.render(main, go); else if (r && a === 'u') unit(r); else if (r && a === 'x') example(r); else if (r && a === 'w') wazaPage(r); else if (r && a === 'z') figView(r); else if (r && a === 'cards') cards(r);
   else if (r && a === 'b') { const [n, ...id] = r.split('-'); book(+n, id.join('-')); }
-  else if (r && a === 'l') { const x = LABS.find(y => y.id === r); if (!x) return go('b-5'); swap('u-' + x.unit); setTab('u', 'go'); player.start({ title: '考察　' + x.t, back: 'u-' + x.unit, items: x.qs.map((_, j) => ({ k: `${x.unit}.l_${x.id}_${j + 1}`, seed: 500 })) }); }
+  else if (r && a === 'l') { const x = LABS.find(y => y.id === r); if (!x) return go('b-5'); swap('u-' + x.unit); openUnit = x.unit; setTab('u', 'go'); player.start({ title: '考察　' + x.t, back: 'u-' + x.unit, items: x.qs.map((_, j) => ({ k: `${x.unit}.l_${x.id}_${j + 1}`, seed: 500 })) }); }
   else if (r && a === 'sprint') { swap('drill'); startSprint(r); } else if (r && a === 'mock') { swap('drill'); drill(); askMock(r); }
-  else ({ home, drill, stats, search, cards: () => cards(), x: examples, w: waza, z: figRoom, gl: glossary, cmp: compare, b: books, calc: calcPage, pick: pickPage, jr: jrPage, top: topPage, kyo: kyoPage, weak, plan: () => plan.page(main), app: appPage }[h] || home)();
+  else ({ home, drill, stats, search, cards: () => cards(), x: examples, w: waza, z: figRoom, gl: glossary, cmp: compare, b: books, calc: calcPage, pick: pickPage, jr: jrPage, top: topPage, learn: learnPage, kyo: kyoPage, weak, plan: () => plan.page(main), app: appPage }[h] || home)();
   if (h !== 'play') scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
-const planGo = (g, id, u) => { if (g === 'review') review(); else if (g === 'cards') go('cards'); else if (g === 'unit') go('u-' + u); else if (g.startsWith('hard:')) { const id2 = g.slice(5); player.start({ title: UNIT[id2].name + ' 仕上げ', back: 'home', plan: id, items: makeSet(unitKeys(UNIT[id2]), 15, [2, 3, 4]) }); } else if (g.startsWith('top:')) hardGo(g.slice(4), id); else if (g.startsWith('mock:')) askMock(g.slice(5)); else if (g.startsWith('lab:')) { const L = byLine[g.slice(4)].flatMap(u => u.labs).map(x => [x, x.qs.reduce((a, _, j) => a + store.bkMark(`${x.unit}.l_${x.id}_${j + 1}`, 0), Math.random())]).sort((a, b) => a[1] - b[1]).slice(0, 3); player.start({ title: '実験・考察', back: 'home', plan: id, items: L.flatMap(([x]) => x.qs.map((_, j) => ({ k: `${x.unit}.l_${x.id}_${j + 1}`, seed: 500 }))) }); } };
+const planGo = (g, id, u) => { if (g === 'review') review(); else if (g === 'cards') go('cards'); else if (g === 'unit') { openUnit = ''; go('u-' + u); } else if (g.startsWith('hard:')) { const id2 = g.slice(5); player.start({ title: UNIT[id2].name + ' 仕上げ', back: 'home', plan: id, items: makeSet(unitKeys(UNIT[id2]), 15, [2, 3, 4]) }); } else if (g.startsWith('top:')) hardGo(g.slice(4), id); else if (g.startsWith('mock:')) askMock(g.slice(5)); else if (g.startsWith('lab:')) { const L = byLine[g.slice(4)].flatMap(u => u.labs).map(x => [x, x.qs.reduce((a, _, j) => a + store.bkMark(`${x.unit}.l_${x.id}_${j + 1}`, 0), Math.random())]).sort((a, b) => a[1] - b[1]).slice(0, 3); player.start({ title: '実験・考察', back: 'home', plan: id, items: L.flatMap(([x]) => x.qs.map((_, j) => ({ k: `${x.unit}.l_${x.id}_${j + 1}`, seed: 500 }))) }); } };
 document.addEventListener('click', async e => {
   const rb = e.target.closest('.redon .rs b'); if (rb) { rb.classList.toggle('op'); return; }
   const t = e.target.closest('button,a'); if (!t) return; const d = t.dataset, press = s => $$(s).forEach(b => b.setAttribute('aria-pressed', b === t));
@@ -293,7 +304,7 @@ document.addEventListener('click', async e => {
   else if (d.cu) { cfg.units.has(d.cu) ? cfg.units.delete(d.cu) : cfg.units.add(d.cu); t.setAttribute('aria-pressed', cfg.units.has(d.cu)); } else if (d.all) { const us = byLine[d.all].map(u => u.id), on = us.every(u => cfg.units.has(u)); us.forEach(u => on ? cfg.units.delete(u) : cfg.units.add(u)); $$('[data-cu]').forEach(b => b.setAttribute('aria-pressed', cfg.units.has(b.dataset.cu))); }
   else if (d.cl) { const l = +d.cl; cfg.lv.has(l) && cfg.lv.size > 1 ? cfg.lv.delete(l) : cfg.lv.add(l); $$('[data-cl]').forEach(b => b.setAttribute('aria-pressed', cfg.lv.has(+b.dataset.cl))); } else if (d.cn) { cfg.n = +d.cn; press('[data-cn]'); }
   else if (d.nt) { nt = d.nt; stats(); } else if (d.tb) { const [n, v] = d.tb.split('|'); setTab(n, v); const y = scrollY, r = t.closest('.tabs'), top = r ? r.offsetTop : 0; route(); scrollTo(0, Math.min(y, top)); }
-  else if (d.xl) { xl = d.xl; xu = ''; examples(); } else if (d.xu) { xu = d.xu; examples(); } else if (d.bl) { bl = d.bl; route(); } else if (d.tl) { tl = d.tl; topPage(); } else if (d.jr !== undefined) { store.setting('jr', !!d.jr); press('[data-jr]'); toast(d.jr ? '中学理科を、ふだんの画面にも出します' : '中学理科を、ふだんの画面から外しました'); } else if (d.cmp) { cs = d.cmp; compare(); } else if (d.calc !== undefined) { store.setting('calc', d.calc); press('[data-calc]'); toast('計算問題の出し方を変えました'); } else if (d.try) player.start({ title: LINES[d.try] + 'をためす', back: 'pick', items: makeSet(byLine[d.try].flatMap(unitKeys).filter(k => /\.(x\d|t)$/.test(k)), 10) }); else if (d.gs !== undefined) { gs = d.gs; glossary(); } else if (d.cs !== undefined) cards(d.cs);
+  else if (d.xl) { xl = d.xl; xu = ''; examples(); } else if (d.xu) { xu = d.xu; examples(); } else if (d.bl) { bl = d.bl; route(); } else if (d.tl) { tl = d.tl; topPage(); } else if (d.ll) { ll = d.ll; learnPage(); } else if (d.learn) { openUnit = d.learn; setTab('u', 'les'); go('u-' + d.learn); } else if (d.la) LS.answer(t, main); else if (d.jr !== undefined) { store.setting('jr', !!d.jr); press('[data-jr]'); toast(d.jr ? '中学理科を、ふだんの画面にも出します' : '中学理科を、ふだんの画面から外しました'); } else if (d.cmp) { cs = d.cmp; compare(); } else if (d.calc !== undefined) { store.setting('calc', d.calc); press('[data-calc]'); toast('計算問題の出し方を変えました'); } else if (d.try) player.start({ title: LINES[d.try] + 'をためす', back: 'pick', items: makeSet(byLine[d.try].flatMap(unitKeys).filter(k => /\.(x\d|t)$/.test(k)), 10) }); else if (d.gs !== undefined) { gs = d.gs; glossary(); } else if (d.cs !== undefined) cards(d.cs);
   else if (d.xk) { const m = +d.m === store.exMark(d.xk) ? 0 : +d.m; store.markEx(d.xk, m); $$('[data-xk]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.m === m)); }
   else if (d.wl !== undefined) { wl = d.wl; waza(); }
   else if (d.one) player.start({ title: nt === 'fav' ? 'お気に入り' : '解き直し', back: 'stats', items: [split(d.one)] }); else if (d.clear) { store.clearWrong(d.clear); stats(); } else if (d.unfav) { store.toggleFav(d.unfav); stats(); }

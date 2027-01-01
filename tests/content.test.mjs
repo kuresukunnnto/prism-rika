@@ -42,6 +42,16 @@ ok(new Set(B.LABS.map(x => x.id)).size === B.LABS.length, '考察のidが重複'
 for (const h of B.HARD) { ok(UNIT[h.unit] && UNIT[h.unit].line !== 'j', `満点の問題 ${h.unit}`); [h.q, h.a, ...h.w, h.g, h.s, h.n].forEach(s => { bold(s, h.unit); ok(s.length > 1 || /\d/.test(s), `満点の問題 ${h.unit} の空欄`); }); }
 for (const { graph: g, id, table, big } of B.LABS) { ok(g || table || big, `考察 ${id} の資料`); if (g) for (const l of g.lines) ok(l.p.every(([x, y], i) => x >= g.xr[0] && x <= g.xr[1] && y >= g.yr[0] && y <= g.yr[1]), `考察 ${id} のグラフのはみ出し`); if (table) ok(table.every(r => r.length === table[0].length), `考察 ${id} の表`); }
 for (const w of B.WAZA) ok(UNIT[w.unit] && GEN[w.drill] && w.why.length >= 2, `奥の手 ${w.id}`);
+// 授業: 全単元にあるか、単元の用語が本文に出てくるか、図があるか
+const { LESSONS } = await import('../js/data/lesson.js'), { LFIGS, lfig } = await import('../js/ui/lfigs.js'), used = new Set();
+for (const id in LESSONS) ok(UNIT[id], `授業 ${id} の単元がない`);
+for (const u of UNITS) {
+  const L = LESSONS[u.id]; ok(L && L.secs.length >= 3, `${u.id} の授業`); if (!L) continue; const txt = JSON.stringify(L).replace(/\*\*/g, '');
+  for (const t of u.terms) ok([t.n, ...t.alt].some(a => txt.includes(a)), `${u.id} の授業に「${t.n}」が出てこない`);
+  ok(u.line === 'j' || !L.read, `${u.id} は高校の単元なのに説明だけ`); ok(!L.read || L.secs.every(s => !s.q), `${u.id} は説明だけなのに問題がある`); ok(u.line === 'j' || L.secs.every(s => s.q) && L.ends.length >= 2, `${u.id} の授業の問題が足りない`);
+  for (const s of L.secs) { ok(s.body.some(b => b.p), `${u.id}「${s.t}」に文がない`); if (s.q) ok(new Set([s.q.a, ...s.q.w]).size === 3, `${u.id}「${s.t}」の選択肢`); for (const b of s.body) { bold(JSON.stringify(b), u.id); if (b.fig) { used.add(b.fig); ok(b.fig.startsWith('z:') ? F.FIGS[b.fig.slice(2)] : LFIGS[b.fig], `${u.id} の図 ${b.fig}`); } } }
+}
+for (const k in LFIGS) ok(used.has(k) && !/undefined|NaN/.test(lfig(k)), `授業の図 ${k}`);
 // 図解の計算
 ok(F.shells(11).join() === '2,8,1' && F.shells(20).join() === '2,8,8,2' && F.shells(24).join() === '2,8,13,1' && F.shells(26).join() === '2,8,14,2' && F.shells(29).join() === '2,8,18,1' && F.shells(36).join() === '2,8,18,8', '電子配置');
 for (let z = 1; z <= 36; z++) ok(F.shells(z).reduce((a, b) => a + b) === z, `電子の数 ${z}`);
